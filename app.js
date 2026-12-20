@@ -510,7 +510,7 @@
         '<td class="num">' + r.min + '</td>' +
         '<td class="num">' + r.max + '</td>' +
         '<td>' + badges + '</td>' +
-        '<td>' + esc(r.col) + '</td>' +
+        '<td class="col-cell" title="' + esc(r.col) + '">' + esc(r.col) + '</td>' +
         '</tr>';
     }).join('');
     $('#wear-body').innerHTML = html || '<tr><td colspan="11" class="empty">没有匹配的饰品</td></tr>';
