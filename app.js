@@ -501,7 +501,6 @@
       }).join(' ');
       return '<tr>' +
         '<td>' + esc(r.zh) + '</td>' +
-        '<td>' + esc(r.en) + '</td>' +
         '<td>' + esc(CAT_ZH[r.cat] || r.cat) + '</td>' +
         '<td>' + esc(r.weapon) + '</td>' +
         '<td>' + esc(r.pattern) + '</td>' +
@@ -510,10 +509,10 @@
         '<td class="num">' + r.min + '</td>' +
         '<td class="num">' + r.max + '</td>' +
         '<td>' + badges + '</td>' +
-        '<td class="col-cell" title="' + esc(r.col) + '">' + esc(r.col) + '</td>' +
+        '<td class="col-cell" title="' + esc(r.col) + '">' + esc(r.col || '—') + '</td>' +
         '</tr>';
     }).join('');
-    $('#wear-body').innerHTML = html || '<tr><td colspan="11" class="empty">没有匹配的饰品</td></tr>';
+    $('#wear-body').innerHTML = html || '<tr><td colspan="10" class="empty">没有匹配的饰品</td></tr>';
   }
 
   // ================= 初始化 & 事件 =================
