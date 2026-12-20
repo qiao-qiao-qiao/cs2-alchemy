@@ -6,6 +6,8 @@
   for (var i = 0; i < TIERS.length - 1; i++) NEXT[TIERS[i]] = TIERS[i + 1];
   var WEAR_BOUNDS = [['FN', 0.07], ['MW', 0.15], ['FT', 0.38], ['WW', 0.45], ['BS', 1.000001]];
   var WEAR_ZH = { FN: '崭新出厂', MW: '略有磨损', FT: '久经沙场', WW: '破损不堪', BS: '战痕累累' };
+  var CAT_ZH = { Knives: '刀具', Rifles: '步枪', Pistols: '手枪', SMGs: '冲锋枪', Heavy: '重型武器', Gloves: '手套', Equipment: '装备' };
+  var RARITY_ZH = { 'Covert': '隐秘级', 'Classified': '保密级', 'Restricted': '受限级', 'Mil-Spec Grade': '军规级', 'Industrial Grade': '工业级', 'Consumer Grade': '消费级', 'Extraordinary': '非凡（刀/手套）', 'Contraband': '违禁品' };
   var TIER_LIST = ['FN', 'MW', 'FT', 'WW', 'BS'];
 
   var POOLS = window.CS2_POOLS || [];
@@ -81,7 +83,7 @@
       var pool = poolByName[cname];
       var outs = nextOutcomes(pool, rarity, stattrak);
       if (!outs.length) {
-        errors.push('收藏品「' + cname + '」在 ' + rarity + (stattrak ? '（StatTrak）' : '') + ' 没有可产出项，不能参与炼金');
+        errors.push('收藏品「' + cname + '」在 ' + rarity + (stattrak ? '（暗金 StatTrak）' : '') + ' 没有可产出项，不能参与炼金');
         return;
       }
       var share = counts[cname] / materials.length;
@@ -303,7 +305,7 @@
       return '<div class="mat-row' + (bad ? ' bad' : '') + '" data-i="' + i + '">' +
         '<span class="idx">' + (i + 1) + '</span>' +
         '<span class="name"><span class="zh">' + esc(m.zh) + '</span>' +
-        '<span class="meta"> · ' + esc(m.collection) + ' · 区间 ' + m.min + '–' + m.max + '</span></span>' +
+        '<span class="meta"> · ' + esc(m.collection) + ' · 浮度 ' + m.min + '–' + m.max + '</span></span>' +
         '<input type="number" class="m-float" step="0.000001" min="0" max="1" value="' + m.float + '" title="浮度">' +
         '<input type="number" class="m-cost" step="0.01" min="0" value="' + m.price + '" title="成本 ¥">' +
         '<button class="del" title="删除">×</button>' +
@@ -346,7 +348,7 @@
     var allPriced = pricedCount === res.outcomes.length;
     var stats = [];
     stats.push(['材料数', res.n + ' / ' + res.need, '']);
-    stats.push(['avg_norm', res.avgNorm.toFixed(6), '']);
+    stats.push(['平均归一化浮度', res.avgNorm.toFixed(6), '']);
     stats.push(['总成本', '¥' + fmt(cost), '']);
     if (allPriced) {
       var profit = ev - cost;
@@ -358,7 +360,7 @@
       rows.forEach(function (r) { if (r.net > cost) pProfit += r.o.prob; });
       stats.push(['期望收益(税后)', '¥' + fmt(ev), '']);
       stats.push(['期望利润', (profit >= 0 ? '+' : '') + '¥' + fmt(profit), profit >= 0 ? 'good' : 'bad']);
-      stats.push(['期望ROI', roi == null ? '—' : pct(roi, 1), roi != null ? (roi >= 0 ? 'good' : 'bad') : '']);
+      stats.push(['期望收益率', roi == null ? '—' : pct(roi, 1), roi != null ? (roi >= 0 ? 'good' : 'bad') : '']);
       stats.push(['最好产出', '¥' + fmt(best), 'good']);
       stats.push(['最差产出', '¥' + fmt(worst), 'bad']);
       stats.push(['最差利润', (worst - cost >= 0 ? '+' : '') + '¥' + fmt(worst - cost), worst - cost >= 0 ? 'good' : 'bad']);
@@ -379,7 +381,7 @@
         '<td>' + esc(o.collection) + '</td>' +
         '<td class="num">' + pct(o.prob, 2) + '</td>' +
         '<td class="num">' + o.float.toFixed(6) + '</td>' +
-        '<td><span class="tier ' + o.tier + '">' + o.tier + ' ' + WEAR_ZH[o.tier] + '</span></td>' +
+        '<td><span class="tier ' + o.tier + '">' + WEAR_ZH[o.tier] + '</span></td>' +
         '<td class="num">' + inp + '</td>' +
         '<td class="num">' + (r.net == null ? '—' : '¥' + fmt(r.net)) + '</td>' +
         '</tr>';
@@ -426,7 +428,7 @@
     computeCalc();
     var msg = $('#calc-msg');
     msg.className = 'hint msg-ok';
-    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（avg_norm = 0.06，两个产出都是崭新）。成本/售价请自行填写。';
+    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（平均归一化浮度 = 0.06，两个产出都是崭新出厂）。成本/售价请自行填写。';
   }
 
   // ================= 标签页 2：卡磨损阈值 =================
@@ -461,7 +463,7 @@
         '<td><span class="zh">' + esc(o.zh) + '</span><span class="en">' + esc(o.en) + '</span></td>' +
         '<td class="num">' + o.min + ' – ' + o.max + '</td>' + cells +
         '<td class="num">' + f.toFixed(6) + '</td>' +
-        '<td><span class="tier ' + tr + '">' + tr + ' ' + WEAR_ZH[tr] + '</span></td>' +
+        '<td><span class="tier ' + tr + '">' + WEAR_ZH[tr] + '</span></td>' +
         '</tr>';
     }).join('');
     $('#th-body').innerHTML = html || '<tr><td colspan="9" class="empty">该收藏品此档位没有可用产出</td></tr>';
@@ -472,8 +474,8 @@
   function initWear() {
     var cats = {};
     WEAR.forEach(function (r) { if (r.cat) cats[r.cat] = true; });
-    Object.keys(cats).sort().forEach(function (c) {
-      var o = document.createElement('option'); o.value = c; o.textContent = c; wearCat.appendChild(o);
+    Object.keys(cats).sort(function (a, b) { return (CAT_ZH[a] || a).localeCompare(CAT_ZH[b] || b, 'zh'); }).forEach(function (c) {
+      var o = document.createElement('option'); o.value = c; o.textContent = CAT_ZH[c] || c; wearCat.appendChild(o);
     });
     wearRender();
   }
@@ -485,7 +487,7 @@
       if (cat && r.cat !== cat) return false;
       if (tier && r.tiers.split('/').indexOf(tier) < 0) return false;
       if (toks.length) {
-        var hay = normText(r.zh + ' ' + r.en + ' ' + r.pi + ' ' + r.col + ' ' + r.weapon + ' ' + r.pattern);
+        var hay = normText(r.zh + ' ' + r.en + ' ' + r.pi + ' ' + r.col + ' ' + r.weapon + ' ' + r.pattern + ' ' + (CAT_ZH[r.cat] || '') + ' ' + (RARITY_ZH[r.rarity] || ''));
         for (var i = 0; i < toks.length; i++) {
           if (hay.indexOf(toks[i]) < 0) return false;
         }
@@ -495,16 +497,16 @@
     $('#wear-count').textContent = '显示 ' + list.length + ' / ' + WEAR.length + ' 条';
     var html = list.map(function (r) {
       var badges = r.tiers.split('/').map(function (t) {
-        return '<span class="tier ' + t + '">' + t + '</span>';
+        return '<span class="tier ' + t + '">' + (WEAR_ZH[t] || t) + '</span>';
       }).join(' ');
       return '<tr>' +
         '<td>' + esc(r.zh) + '</td>' +
         '<td>' + esc(r.en) + '</td>' +
-        '<td>' + esc(r.cat) + '</td>' +
+        '<td>' + esc(CAT_ZH[r.cat] || r.cat) + '</td>' +
         '<td>' + esc(r.weapon) + '</td>' +
         '<td>' + esc(r.pattern) + '</td>' +
         '<td class="num">' + esc(r.pi) + '</td>' +
-        '<td>' + esc(r.rarity) + '</td>' +
+        '<td>' + esc(RARITY_ZH[r.rarity] || r.rarity) + '</td>' +
         '<td class="num">' + r.min + '</td>' +
         '<td class="num">' + r.max + '</td>' +
         '<td>' + badges + '</td>' +
@@ -539,13 +541,13 @@
     var tag, meta;
     if (e.kind === 'mat') {
       tag = '<span class="sr-tag mat">材料</span>';
-      meta = '材料 · ' + e.collection + ' · ' + e.rarity + ' · 区间 ' + it.min + '–' + it.max;
+      meta = '材料 · ' + e.collection + ' · ' + e.rarity + ' · 浮度 ' + it.min + '–' + it.max;
     } else if (e.rarity === '隐秘级') {
       tag = '<span class="sr-tag out">产出</span>';
-      meta = '产出 · ' + e.collection + ' · 隐秘级→匕首/手套 · 区间 ' + it.min + '–' + it.max;
+      meta = '产出 · ' + e.collection + ' · 隐秘级→匕首/手套 · 浮度 ' + it.min + '–' + it.max;
     } else {
       tag = '<span class="sr-tag out">产出</span>';
-      meta = '产出 · ' + e.collection + ' · 由' + e.rarity + '炼出 · 区间 ' + it.min + '–' + it.max;
+      meta = '产出 · ' + e.collection + ' · 由' + e.rarity + '炼出 · 浮度 ' + it.min + '–' + it.max;
     }
     return '<div class="search-item" data-i="' + i + '"><span><span class="sr-name">' + tag + esc(itemFullName(it)) + '</span>' +
       '<span class="sr-en">' + esc(it.en) + '</span></span><span class="sr-meta">' + esc(meta) + '</span></div>';

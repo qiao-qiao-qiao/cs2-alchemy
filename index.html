@@ -57,7 +57,7 @@
         <div class="mat-head">
           <span>已添加材料 <b id="calc-count">0</b> / <b id="calc-need">10</b></span>
           <span class="mat-ops">
-            <label class="inline"><input type="checkbox" id="calc-st"> StatTrak（仅隐秘级有效，不出手套）</label>
+            <label class="inline"><input type="checkbox" id="calc-st"> 暗金 StatTrak（仅隐秘级有效，不出手套）</label>
             <label class="inline">卖出手续费 % <input id="calc-fee" type="number" step="0.1" min="0" max="50" value="2.5"></label>
             <button id="calc-demo" class="ghost" title="载入 10 件猎杀者收藏品保密级示例">示例</button>
             <button id="calc-clear" class="ghost">清空</button>
@@ -106,29 +106,29 @@
         <label>材料档位
           <select id="th-tier"></select>
         </label>
-        <label>试算平均归一化浮度 avg_norm
+        <label>试算平均归一化浮度
           <input id="th-avg" type="number" step="0.001" min="0" max="1" value="0.05">
         </label>
         <label>目标档位
           <select id="th-target">
-            <option value="FN">崭新出厂 FN</option>
-            <option value="MW">略有磨损 MW</option>
-            <option value="FT">久经沙场 FT</option>
-            <option value="WW">破损不堪 WW</option>
-            <option value="BS">战痕累累 BS</option>
+            <option value="FN">崭新出厂</option>
+            <option value="MW">略有磨损</option>
+            <option value="FT">久经沙场</option>
+            <option value="WW">破损不堪</option>
+            <option value="BS">战痕累累</option>
           </select>
         </label>
       </div>
       <p class="hint">
-        表中每个格子是「avg_norm 落在这个区间时，该产出会处于这个磨损档」。
-        列 = 目标档位高亮：要让全部 / 某个产出卡进目标档，把所有材料的归一化浮度平均值控制在对应区间内即可。
+        表中每个格子是「把材料的平均归一化浮度控制在这个区间时，该产出会处于这个磨损档」。
+        高亮的是目标档位：要让某个产出卡进目标档，把所有材料的归一化浮度平均值控制在对应区间内即可。
       </p>
       <div class="table-wrap">
         <table id="th-table">
           <thead>
             <tr>
-              <th>产出</th><th class="num">区间</th>
-              <th class="num">FN</th><th class="num">MW</th><th class="num">FT</th><th class="num">WW</th><th class="num">BS</th>
+              <th>产出</th><th class="num">浮度范围</th>
+              <th class="num">崭新出厂</th><th class="num">略有磨损</th><th class="num">久经沙场</th><th class="num">破损不堪</th><th class="num">战痕累累</th>
               <th class="num">试算浮度</th><th>试算档位</th>
             </tr>
           </thead>
@@ -144,7 +144,7 @@
       <h2>磨损查询（全部饰品磨损上下区间）</h2>
       <div class="form-row">
         <label class="grow">搜索
-          <input id="wear-search" type="search" placeholder="中文名 / 英文名 / paint_index / 收藏品">
+          <input id="wear-search" type="search" placeholder="中文名 / 英文名 / 涂装编号 / 收藏品">
         </label>
         <label>类别
           <select id="wear-cat"><option value="">全部</option></select>
@@ -152,11 +152,11 @@
         <label>可出磨损档
           <select id="wear-tiers">
             <option value="">全部</option>
-            <option value="FN">能出崭新 FN</option>
-            <option value="MW">能出略磨 MW</option>
-            <option value="FT">能出久经 FT</option>
-            <option value="WW">能出破损 WW</option>
-            <option value="BS">能出战痕 BS</option>
+            <option value="FN">能出崭新出厂</option>
+            <option value="MW">能出略有磨损</option>
+            <option value="FT">能出久经沙场</option>
+            <option value="WW">能出破损不堪</option>
+            <option value="BS">能出战痕累累</option>
           </select>
         </label>
       </div>
@@ -165,8 +165,8 @@
         <table id="wear-table">
           <thead>
             <tr>
-              <th>中文名</th><th>English name</th><th>类别</th><th>武器</th><th>涂装</th>
-              <th class="num">paint_index</th><th>稀有度</th><th class="num">min</th><th class="num">max</th>
+              <th>中文名</th><th>英文名</th><th>类别</th><th>武器</th><th>涂装</th>
+              <th class="num">涂装编号</th><th>稀有度</th><th class="num">浮度下限</th><th class="num">浮度上限</th>
               <th>可出磨损档</th><th>收藏品</th>
             </tr>
           </thead>
@@ -178,8 +178,8 @@
 </main>
 
 <footer>
-  数据来源：Valve items_game.txt（wear_remap_min / wear_remap_max，缺省 0.06 / 0.80） × ByMykel/CSGO-API 名称对照，已逐条校验零差异。
-  磨损档阈值：FN ≤ 0.07 · MW ≤ 0.15 · FT ≤ 0.38 · WW ≤ 0.45 · BS ≤ 1.00
+  数据来源：Valve 游戏文件中的涂装磨损上下限（未写明时按默认 0.06 / 0.80）× CSGO-API 名称对照，已逐条校验零差异。
+  磨损档阈值：崭新出厂 ≤ 0.07 · 略有磨损 ≤ 0.15 · 久经沙场 ≤ 0.38 · 破损不堪 ≤ 0.45 · 战痕累累 ≤ 1.00
 </footer>
 
 <script src="data.js"></script>
