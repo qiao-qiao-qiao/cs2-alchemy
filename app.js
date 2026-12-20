@@ -6,7 +6,6 @@
   for (var i = 0; i < TIERS.length - 1; i++) NEXT[TIERS[i]] = TIERS[i + 1];
   var WEAR_BOUNDS = [['FN', 0.07], ['MW', 0.15], ['FT', 0.38], ['WW', 0.45], ['BS', 1.000001]];
   var WEAR_ZH = { FN: '崭新出厂', MW: '略有磨损', FT: '久经沙场', WW: '破损不堪', BS: '战痕累累' };
-  var CAT_ZH = { Knives: '刀具', Rifles: '步枪', Pistols: '手枪', SMGs: '冲锋枪', Heavy: '重型武器', Gloves: '手套', Equipment: '装备' };
   var RARITY_ZH = { 'Covert': '隐秘级', 'Classified': '保密级', 'Restricted': '受限级', 'Mil-Spec Grade': '军规级', 'Industrial Grade': '工业级', 'Consumer Grade': '消费级', 'Extraordinary': '非凡（刀/手套）', 'Contraband': '违禁品' };
   var TIER_LIST = ['FN', 'MW', 'FT', 'WW', 'BS'];
 
@@ -470,36 +469,47 @@
   }
 
   // ================= 标签页 3：磨损查询 =================
-  var wearSearch = $('#wear-search'), wearCat = $('#wear-cat'), wearTiers = $('#wear-tiers');
+  var wearSearch = $('#wear-search'), wearTiers = $('#wear-tiers');
   var wearWeapon = $('#wear-weapon'), wearCol = $('#wear-col'), wearRarity = $('#wear-rarity');
+  var DATES = window.CS2_DATES || {};
   var WEAPON_ZH = {};
   var RARITY_ORDER = ['隐秘级', '保密级', '受限级', '军规级', '工业级', '消费级', '非凡（刀/手套）', '违禁品'];
   function weaponZhOf(r) {
     var p = String(r.zh || '').split('|')[0].replace(/[（(]★[)）]/g, '').trim();
     return p || r.weapon;
   }
-  function initWear() {
-    var cats = {};
-    WEAR.forEach(function (r) { if (r.cat) cats[r.cat] = true; });
-    Object.keys(cats).sort(function (a, b) { return (CAT_ZH[a] || a).localeCompare(CAT_ZH[b] || b, 'zh'); }).forEach(function (c) {
-      var o = document.createElement('option'); o.value = c; o.textContent = CAT_ZH[c] || c; wearCat.appendChild(o);
+  function rowDate(r) {
+    var best = '';
+    r.col.split('; ').forEach(function (x) {
+      var d = DATES[x] || '';
+      if (d > best) best = d;
     });
-    // 类别（AK-47、AUG…）
+    return best;
+  }
+  function initWear() {
+    // 类别（AK-47、AUG…）：按最新饰品问世时间从近到远
     var weapons = {};
     WEAR.forEach(function (r) {
       var wz = weaponZhOf(r);
       WEAPON_ZH[r.weapon] = wz;
-      weapons[wz] = 1;
+      var d = rowDate(r);
+      if (!weapons[wz] || d > weapons[wz]) weapons[wz] = d;
     });
-    Object.keys(weapons).sort(function (a, b) { return a.localeCompare(b, 'zh'); }).forEach(function (w) {
+    Object.keys(weapons).sort(function (a, b) {
+      if (weapons[a] !== weapons[b]) return weapons[a] < weapons[b] ? 1 : -1;
+      return a.localeCompare(b, 'zh');
+    }).forEach(function (w) {
       var o = document.createElement('option'); o.value = w; o.textContent = w; wearWeapon.appendChild(o);
     });
-    // 收藏品 / 武器箱
+    // 收藏品 / 武器箱：按问世时间从近到远
     var cols = {};
     WEAR.forEach(function (r) {
-      r.col.split('; ').forEach(function (x) { if (x) cols[x] = 1; });
+      r.col.split('; ').forEach(function (x) { if (x) cols[x] = DATES[x] || ''; });
     });
-    Object.keys(cols).sort(function (a, b) { return a.localeCompare(b, 'zh'); }).forEach(function (c) {
+    Object.keys(cols).sort(function (a, b) {
+      if (cols[a] !== cols[b]) return cols[a] < cols[b] ? 1 : -1;
+      return a.localeCompare(b, 'zh');
+    }).forEach(function (c) {
       var o = document.createElement('option'); o.value = c; o.textContent = c; wearCol.appendChild(o);
     });
     // 品级
@@ -519,19 +529,17 @@
   }
   function wearRender() {
     var toks = queryTokens(wearSearch.value);
-    var cat = wearCat.value;
     var tier = wearTiers.value;
     var weapon = wearWeapon.value;
     var col = wearCol.value;
     var rarity = wearRarity.value;
     var list = WEAR.filter(function (r) {
-      if (cat && r.cat !== cat) return false;
       if (tier && r.tiers.split('/').indexOf(tier) < 0) return false;
       if (weapon && weaponZhOf(r) !== weapon) return false;
       if (col && r.col.split('; ').indexOf(col) < 0) return false;
       if (rarity && (RARITY_ZH[r.rarity] || r.rarity) !== rarity) return false;
       if (toks.length) {
-        var hay = normText(r.zh + ' ' + r.en + ' ' + r.pi + ' ' + r.col + ' ' + r.weapon + ' ' + weaponZhOf(r) + ' ' + r.pattern + ' ' + (CAT_ZH[r.cat] || '') + ' ' + (RARITY_ZH[r.rarity] || ''));
+        var hay = normText(r.zh + ' ' + r.en + ' ' + r.pi + ' ' + r.col + ' ' + r.weapon + ' ' + weaponZhOf(r) + ' ' + r.pattern + ' ' + (RARITY_ZH[r.rarity] || ''));
         for (var i = 0; i < toks.length; i++) {
           if (hay.indexOf(toks[i]) < 0) return false;
         }
@@ -545,7 +553,6 @@
       }).join(' ');
       return '<tr>' +
         '<td>' + esc(r.zh) + '</td>' +
-        '<td>' + esc(CAT_ZH[r.cat] || r.cat) + '</td>' +
         '<td>' + esc(weaponZhOf(r)) + '</td>' +
         '<td>' + esc(r.pattern) + '</td>' +
         '<td class="num">' + esc(r.pi) + '</td>' +
@@ -556,7 +563,7 @@
         '<td class="col-cell" title="' + esc(r.col) + '">' + esc(r.col || '—') + '</td>' +
         '</tr>';
     }).join('');
-    $('#wear-body').innerHTML = html || '<tr><td colspan="10" class="empty">没有匹配的饰品</td></tr>';
+    $('#wear-body').innerHTML = html || '<tr><td colspan="9" class="empty">没有匹配的饰品</td></tr>';
   }
 
   // ================= 初始化 & 事件 =================
@@ -743,7 +750,6 @@
 
   function initWearEvents() {
     wearSearch.addEventListener('input', wearRender);
-    wearCat.addEventListener('change', wearRender);
     wearWeapon.addEventListener('change', wearRender);
     wearCol.addEventListener('change', wearRender);
     wearRarity.addEventListener('change', wearRender);
