@@ -471,11 +471,49 @@
 
   // ================= 标签页 3：磨损查询 =================
   var wearSearch = $('#wear-search'), wearCat = $('#wear-cat'), wearTiers = $('#wear-tiers');
+  var wearWeapon = $('#wear-weapon'), wearCol = $('#wear-col'), wearRarity = $('#wear-rarity');
+  var WEAPON_ZH = {};
+  var RARITY_ORDER = ['隐秘级', '保密级', '受限级', '军规级', '工业级', '消费级', '非凡（刀/手套）', '违禁品'];
+  function weaponZhOf(r) {
+    var p = String(r.zh || '').split('|')[0].replace(/[（(]★[)）]/g, '').trim();
+    return p || r.weapon;
+  }
   function initWear() {
     var cats = {};
     WEAR.forEach(function (r) { if (r.cat) cats[r.cat] = true; });
     Object.keys(cats).sort(function (a, b) { return (CAT_ZH[a] || a).localeCompare(CAT_ZH[b] || b, 'zh'); }).forEach(function (c) {
       var o = document.createElement('option'); o.value = c; o.textContent = CAT_ZH[c] || c; wearCat.appendChild(o);
+    });
+    // 类别（AK-47、AUG…）
+    var weapons = {};
+    WEAR.forEach(function (r) {
+      var wz = weaponZhOf(r);
+      WEAPON_ZH[r.weapon] = wz;
+      weapons[wz] = 1;
+    });
+    Object.keys(weapons).sort(function (a, b) { return a.localeCompare(b, 'zh'); }).forEach(function (w) {
+      var o = document.createElement('option'); o.value = w; o.textContent = w; wearWeapon.appendChild(o);
+    });
+    // 收藏品 / 武器箱
+    var cols = {};
+    WEAR.forEach(function (r) {
+      r.col.split('; ').forEach(function (x) { if (x) cols[x] = 1; });
+    });
+    Object.keys(cols).sort(function (a, b) { return a.localeCompare(b, 'zh'); }).forEach(function (c) {
+      var o = document.createElement('option'); o.value = c; o.textContent = c; wearCol.appendChild(o);
+    });
+    // 品级
+    var rars = {};
+    WEAR.forEach(function (r) { rars[RARITY_ZH[r.rarity] || r.rarity] = 1; });
+    var names = Object.keys(rars);
+    names.sort(function (a, b) {
+      var ia = RARITY_ORDER.indexOf(a), ib = RARITY_ORDER.indexOf(b);
+      if (ia < 0) ia = 999;
+      if (ib < 0) ib = 999;
+      if (ia !== ib) return ia - ib;
+      return a.localeCompare(b, 'zh');
+    }).forEach(function (x) {
+      var o = document.createElement('option'); o.value = x; o.textContent = x; wearRarity.appendChild(o);
     });
     wearRender();
   }
@@ -483,11 +521,17 @@
     var toks = queryTokens(wearSearch.value);
     var cat = wearCat.value;
     var tier = wearTiers.value;
+    var weapon = wearWeapon.value;
+    var col = wearCol.value;
+    var rarity = wearRarity.value;
     var list = WEAR.filter(function (r) {
       if (cat && r.cat !== cat) return false;
       if (tier && r.tiers.split('/').indexOf(tier) < 0) return false;
+      if (weapon && weaponZhOf(r) !== weapon) return false;
+      if (col && r.col.split('; ').indexOf(col) < 0) return false;
+      if (rarity && (RARITY_ZH[r.rarity] || r.rarity) !== rarity) return false;
       if (toks.length) {
-        var hay = normText(r.zh + ' ' + r.en + ' ' + r.pi + ' ' + r.col + ' ' + r.weapon + ' ' + r.pattern + ' ' + (CAT_ZH[r.cat] || '') + ' ' + (RARITY_ZH[r.rarity] || ''));
+        var hay = normText(r.zh + ' ' + r.en + ' ' + r.pi + ' ' + r.col + ' ' + r.weapon + ' ' + weaponZhOf(r) + ' ' + r.pattern + ' ' + (CAT_ZH[r.cat] || '') + ' ' + (RARITY_ZH[r.rarity] || ''));
         for (var i = 0; i < toks.length; i++) {
           if (hay.indexOf(toks[i]) < 0) return false;
         }
@@ -502,7 +546,7 @@
       return '<tr>' +
         '<td>' + esc(r.zh) + '</td>' +
         '<td>' + esc(CAT_ZH[r.cat] || r.cat) + '</td>' +
-        '<td>' + esc(r.weapon) + '</td>' +
+        '<td>' + esc(weaponZhOf(r)) + '</td>' +
         '<td>' + esc(r.pattern) + '</td>' +
         '<td class="num">' + esc(r.pi) + '</td>' +
         '<td>' + esc(RARITY_ZH[r.rarity] || r.rarity) + '</td>' +
@@ -700,6 +744,9 @@
   function initWearEvents() {
     wearSearch.addEventListener('input', wearRender);
     wearCat.addEventListener('change', wearRender);
+    wearWeapon.addEventListener('change', wearRender);
+    wearCol.addEventListener('change', wearRender);
+    wearRarity.addEventListener('change', wearRender);
     wearTiers.addEventListener('change', wearRender);
   }
 
