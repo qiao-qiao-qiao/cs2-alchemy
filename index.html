@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS2 炼金工具</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">★</span>
+    <div>
+      <h1>CS2 炼金工具</h1>
+      <p class="sub">汰换合同计算器 · 全部 2246 条饰品磨损区间（数据快照 2026-12-21）</p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="calc" class="active">炼金计算器</button>
+    <button data-tab="threshold">卡磨损阈值</button>
+    <button data-tab="wear">磨损查询</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ 炼金计算器 ============ -->
+  <section id="tab-calc" class="tab active">
+    <div class="grid-2">
+      <div class="panel">
+        <h2>配方</h2>
+        <div class="search-box">
+          <input id="calc-search" type="search" placeholder="🔍 按枪名搜索：中文 / 英文 / 武器名，如 AK-47、火神、Redline、蝴蝶刀（跨全部收藏品）">
+          <div id="calc-search-results" class="search-results" hidden></div>
+        </div>
+        <div class="form-row">
+          <label>收藏品
+            <select id="calc-pool"></select>
+          </label>
+          <label>材料档位
+            <select id="calc-tier"></select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="grow">物品
+            <select id="calc-item"></select>
+          </label>
+          <label>浮度
+            <input id="calc-float" type="number" step="0.000001" min="0" max="1" placeholder="0.05">
+          </label>
+          <label>成本 ¥
+            <input id="calc-cost" type="number" step="0.01" min="0" placeholder="0">
+          </label>
+          <button id="calc-add" class="primary">添加</button>
+        </div>
+        <div class="hint" id="calc-item-hint"></div>
+
+        <div class="mat-head">
+          <span>已添加材料 <b id="calc-count">0</b> / <b id="calc-need">10</b></span>
+          <span class="mat-ops">
+            <label class="inline"><input type="checkbox" id="calc-st"> StatTrak（仅隐秘级有效，不出手套）</label>
+            <label class="inline">卖出手续费 % <input id="calc-fee" type="number" step="0.1" min="0" max="50" value="2.5"></label>
+            <button id="calc-demo" class="ghost" title="载入 10 件猎杀者收藏品保密级示例">示例</button>
+            <button id="calc-clear" class="ghost">清空</button>
+          </span>
+        </div>
+        <div id="calc-materials" class="materials"></div>
+        <div class="hint" id="calc-msg"></div>
+      </div>
+
+      <div class="panel">
+        <h2>结果</h2>
+        <div id="calc-summary" class="summary"></div>
+        <div class="table-wrap">
+          <table id="calc-out-table">
+            <thead>
+              <tr>
+                <th>产出</th><th>来源收藏品</th><th class="num">概率</th><th class="num">成品浮度</th>
+                <th>磨损档</th><th class="num">售价 ¥（点击可填）</th><th class="num">税后</th>
+              </tr>
+            </thead>
+            <tbody id="calc-out-body">
+              <tr><td colspan="7" class="empty">在左侧添加材料后自动计算</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">
+          售价按「物品 × 磨损档」记在本机浏览器里，下次打开还在（仅本次会话方便用，之后会接自动价格）。
+          成品浮度 = 各材料按自身区间归一化后的平均值，再映射到产出自己的区间，结果是确定的。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 卡磨损阈值 ============ -->
+  <section id="tab-threshold" class="tab">
+    <div class="panel">
+      <h2>卡磨损阈值</h2>
+      <div class="search-box">
+        <input id="th-search" type="search" placeholder="🔍 按产出/枪名搜索：如 火神、多普勒、AK-47、蝴蝶刀（自动定位收藏品和材料档位）">
+        <div id="th-search-results" class="search-results" hidden></div>
+      </div>
+      <div class="form-row">
+        <label>收藏品
+          <select id="th-pool"></select>
+        </label>
+        <label>材料档位
+          <select id="th-tier"></select>
+        </label>
+        <label>试算平均归一化浮度 avg_norm
+          <input id="th-avg" type="number" step="0.001" min="0" max="1" value="0.05">
+        </label>
+        <label>目标档位
+          <select id="th-target">
+            <option value="FN">崭新出厂 FN</option>
+            <option value="MW">略有磨损 MW</option>
+            <option value="FT">久经沙场 FT</option>
+            <option value="WW">破损不堪 WW</option>
+            <option value="BS">战痕累累 BS</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">
+        表中每个格子是「avg_norm 落在这个区间时，该产出会处于这个磨损档」。
+        列 = 目标档位高亮：要让全部 / 某个产出卡进目标档，把所有材料的归一化浮度平均值控制在对应区间内即可。
+      </p>
+      <div class="table-wrap">
+        <table id="th-table">
+          <thead>
+            <tr>
+              <th>产出</th><th class="num">区间</th>
+              <th class="num">FN</th><th class="num">MW</th><th class="num">FT</th><th class="num">WW</th><th class="num">BS</th>
+              <th class="num">试算浮度</th><th>试算档位</th>
+            </tr>
+          </thead>
+          <tbody id="th-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 磨损查询 ============ -->
+  <section id="tab-wear" class="tab">
+    <div class="panel">
+      <h2>磨损查询（全部饰品磨损上下区间）</h2>
+      <div class="form-row">
+        <label class="grow">搜索
+          <input id="wear-search" type="search" placeholder="中文名 / 英文名 / paint_index / 收藏品">
+        </label>
+        <label>类别
+          <select id="wear-cat"><option value="">全部</option></select>
+        </label>
+        <label>可出磨损档
+          <select id="wear-tiers">
+            <option value="">全部</option>
+            <option value="FN">能出崭新 FN</option>
+            <option value="MW">能出略磨 MW</option>
+            <option value="FT">能出久经 FT</option>
+            <option value="WW">能出破损 WW</option>
+            <option value="BS">能出战痕 BS</option>
+          </select>
+        </label>
+      </div>
+      <div class="hint" id="wear-count"></div>
+      <div class="table-wrap tall">
+        <table id="wear-table">
+          <thead>
+            <tr>
+              <th>中文名</th><th>English name</th><th>类别</th><th>武器</th><th>涂装</th>
+              <th class="num">paint_index</th><th>稀有度</th><th class="num">min</th><th class="num">max</th>
+              <th>可出磨损档</th><th>收藏品</th>
+            </tr>
+          </thead>
+          <tbody id="wear-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  数据来源：Valve items_game.txt（wear_remap_min / wear_remap_max，缺省 0.06 / 0.80） × ByMykel/CSGO-API 名称对照，已逐条校验零差异。
+  磨损档阈值：FN ≤ 0.07 · MW ≤ 0.15 · FT ≤ 0.38 · WW ≤ 0.45 · BS ≤ 1.00
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
