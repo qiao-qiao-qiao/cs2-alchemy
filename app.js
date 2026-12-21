@@ -699,10 +699,43 @@
     });
   }
 
-  // ================= 按枪名搜索（计算器 + 卡磨损阈值） =================
+  // ================= 按产物名称搜索（计算器 + 卡磨损阈值） =================
   var calcSearchIn = $('#calc-search'), calcSearchBox = $('#calc-search-results');
   var thSearchIn = $('#th-search'), thSearchBox = $('#th-search-results');
   var calcSearchList = [], thSearchList = [];
+
+  // ---------- 搜索历史 & 收藏（localStorage） ----------
+  var HIST_KEY = 'cs2_search_history_v1', FAV_KEY = 'cs2_favorites_v1';
+  function loadList(k) {
+    try { var s = localStorage.getItem(k); var a = s ? JSON.parse(s) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function saveList(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var histList = loadList(HIST_KEY);
+  var favList = loadList(FAV_KEY);
+  function eKey(e) { return [e.kind, e.collection, e.rarity, e.it.id, e.it.phase || ''].join('|'); }
+  function toEntry(e) {
+    return {
+      kind: e.kind, collection: e.collection, rarity: e.rarity,
+      it: { id: e.it.id, zh: e.it.zh, en: e.it.en, min: e.it.min, max: e.it.max, phase: e.it.phase || null, cat: e.it.cat || '' }
+    };
+  }
+  function findFavIdx(e) {
+    var k = eKey(e);
+    for (var i = 0; i < favList.length; i++) if (eKey(favList[i]) === k) return i;
+    return -1;
+  }
+  function toggleFav(e) {
+    var idx = findFavIdx(e);
+    if (idx >= 0) favList.splice(idx, 1);
+    else favList.unshift(toEntry(e));
+    saveList(FAV_KEY, favList);
+  }
+  function addHist(e) {
+    var k = eKey(e);
+    histList = [toEntry(e)].concat(histList.filter(function (x) { return eKey(x) !== k; })).slice(0, 30);
+    saveList(HIST_KEY, histList);
+  }
+  function clearHist() { histList = []; saveList(HIST_KEY, []); }
 
   function searchRowHtml(e, i) {
     var it = e.it;
@@ -717,8 +750,11 @@
       tag = '<span class="sr-tag out">产出</span>';
       meta = '产出 · ' + e.collection + ' · 由' + e.rarity + '炼出 · 磨损 ' + it.min + '–' + it.max;
     }
+    var fav = findFavIdx(e) >= 0;
     return '<div class="search-item" data-i="' + i + '"><span><span class="sr-name">' + tag + esc(itemFullName(it)) + '</span>' +
-      '<span class="sr-en">' + esc(it.en) + '</span></span><span class="sr-meta">' + esc(meta) + '</span></div>';
+      '<span class="sr-en">' + esc(it.en) + '</span></span><span class="sr-meta">' + esc(meta) + '</span>' +
+      '<button type="button" class="fav-btn' + (fav ? ' on' : '') + '" data-i="' + i + '" title="' + (fav ? '取消收藏' : '收藏') + '">' +
+      (fav ? '★' : '☆') + '</button></div>';
   }
 
   function renderSearch(box, list, total, q) {
@@ -736,18 +772,42 @@
     box.hidden = false;
   }
 
+  // 搜索框为空时显示：最近搜索 + 收藏
+  function renderQuickList(box, which) {
+    var h = histList.filter(function (e) { return which === 'calc' || e.kind === 'out'; }).slice(0, 10);
+    var f = favList.filter(function (e) { return which === 'calc' || e.kind === 'out'; });
+    var entries = h.concat(f);
+    var html = '<div class="search-sec-title">最近搜索<button type="button" class="clear-hist">清空</button></div>';
+    if (!h.length) html += '<div class="search-empty sm">暂无搜索记录（点搜索结果后会自动记录）</div>';
+    else html += h.map(function (e, i) { return searchRowHtml(e, i); }).join('');
+    html += '<div class="search-sec-title">收藏</div>';
+    if (!f.length) html += '<div class="search-empty sm">暂无收藏（点搜索结果右边的 ☆ 收藏）</div>';
+    else html += f.map(function (e, i) { return searchRowHtml(e, h.length + i); }).join('');
+    box.innerHTML = html;
+    box.hidden = false;
+    return entries;
+  }
+
   function calcSearchRender() {
     var q = calcSearchIn.value;
-    if (!q.trim()) { calcSearchList = []; renderSearch(calcSearchBox, [], 0, q); return; }
+    if (!q.trim()) { calcSearchList = renderQuickList(calcSearchBox, 'calc'); return; }
     var mats = searchEntries(MAT_INDEX, q);
     var outs = searchEntries(OUT_INDEX, q);
     var all = mats.concat(outs);
     calcSearchList = all.slice(0, 60);
     renderSearch(calcSearchBox, calcSearchList, all.length, q);
   }
+  function thSearchRender() {
+    var q = thSearchIn.value;
+    if (!q.trim()) { thSearchList = renderQuickList(thSearchBox, 'th'); return; }
+    var all = searchEntries(OUT_INDEX, q);
+    thSearchList = all.slice(0, 60);
+    renderSearch(thSearchBox, thSearchList, all.length, q);
+  }
 
   function pickCalcSearch(e) {
     if (!e) return;
+    addHist(e);
     if (e.kind === 'out') {
       jumpThreshold(e.collection, e.rarity);
       calcSearchBox.hidden = true;
@@ -767,14 +827,6 @@
     calcFloatIn.focus();
   }
 
-  function thSearchRender() {
-    var q = thSearchIn.value;
-    if (!q.trim()) { thSearchList = []; renderSearch(thSearchBox, [], 0, q); return; }
-    var all = searchEntries(OUT_INDEX, q);
-    thSearchList = all.slice(0, 60);
-    renderSearch(thSearchBox, thSearchList, all.length, q);
-  }
-
   function jumpThreshold(collection, materialRarity) {
     switchTab('threshold');
     thPoolSel.value = collection;
@@ -788,30 +840,51 @@
 
   function pickThSearch(e) {
     if (!e) return;
+    addHist(e);
     jumpThreshold(e.collection, e.rarity);
     thSearchBox.hidden = true;
+  }
+
+  function handleSearchBoxClick(ev, box, listRef, which, pickFn, rerenderFn) {
+    var favBtn = ev.target.closest('.fav-btn');
+    if (favBtn) {
+      var idx = parseInt(favBtn.getAttribute('data-i'), 10);
+      var e = listRef[idx];
+      if (e) { toggleFav(e); rerenderFn(); }
+      return;
+    }
+    if (ev.target.closest('.clear-hist')) {
+      clearHist(); rerenderFn();
+      return;
+    }
+    var row = ev.target.closest('.search-item');
+    if (!row) return;
+    var ent = listRef[parseInt(row.getAttribute('data-i'), 10)];
+    if (ent) pickFn(ent);
   }
 
   function initSearch() {
     calcSearchIn.addEventListener('input', calcSearchRender);
     calcSearchIn.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') { ev.preventDefault(); if (calcSearchList.length) pickCalcSearch(calcSearchList[0]); }
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (calcSearchIn.value.trim() && calcSearchList.length) pickCalcSearch(calcSearchList[0]);
+      }
     });
-    calcSearchIn.addEventListener('focus', function () { if (calcSearchIn.value.trim()) calcSearchRender(); });
+    calcSearchIn.addEventListener('focus', function () { calcSearchRender(); });
     calcSearchBox.addEventListener('click', function (ev) {
-      var row = ev.target.closest('.search-item');
-      if (!row) return;
-      pickCalcSearch(calcSearchList[parseInt(row.getAttribute('data-i'), 10)]);
+      handleSearchBoxClick(ev, calcSearchBox, calcSearchList, 'calc', pickCalcSearch, calcSearchRender);
     });
     thSearchIn.addEventListener('input', thSearchRender);
     thSearchIn.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') { ev.preventDefault(); if (thSearchList.length) pickThSearch(thSearchList[0]); }
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (thSearchIn.value.trim() && thSearchList.length) pickThSearch(thSearchList[0]);
+      }
     });
-    thSearchIn.addEventListener('focus', function () { if (thSearchIn.value.trim()) thSearchRender(); });
+    thSearchIn.addEventListener('focus', function () { thSearchRender(); });
     thSearchBox.addEventListener('click', function (ev) {
-      var row = ev.target.closest('.search-item');
-      if (!row) return;
-      pickThSearch(thSearchList[parseInt(row.getAttribute('data-i'), 10)]);
+      handleSearchBoxClick(ev, thSearchBox, thSearchList, 'th', pickThSearch, thSearchRender);
     });
     document.addEventListener('click', function (ev) {
       if (!ev.target.closest('.search-box')) {

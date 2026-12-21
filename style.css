@@ -89,6 +89,19 @@ button.ghost { background: transparent; }
 .search-item .sr-tag.mat { background: #2b4a7a; color: #cfe3ff; }
 .search-item .sr-tag.out { background: #5a3b7a; color: #ecd9ff; }
 .search-empty { padding: 10px; color: var(--muted); font-size: 12px; }
+.search-empty.sm { padding: 6px 10px; font-size: 11px; }
+.search-sec-title {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 10px; font-size: 12px; color: var(--muted);
+  background: #18202c; border-bottom: 1px solid var(--border);
+}
+.search-sec-title .clear-hist { padding: 2px 8px; font-size: 11px; }
+.search-item .sr-meta { margin-left: auto; }
+.search-item .fav-btn {
+  background: transparent; border: none; cursor: pointer; font-size: 16px;
+  line-height: 1; color: var(--muted); padding: 0 2px;
+}
+.search-item .fav-btn.on, .search-item .fav-btn:hover { color: var(--yellow); }
 .search-more { padding: 6px 10px; color: var(--muted); font-size: 11px; }
 .mat-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
 .mat-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
