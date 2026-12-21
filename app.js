@@ -253,8 +253,7 @@
     var d = it.max - it.min;
     var need = calcTierSel.value === '隐秘级' ? 5 : 10;
     h.innerHTML = '<b>' + esc(itemFullName(it)) + '</b> · 收藏品：' + esc(calcPoolSel.value) + ' · 档位：' + esc(calcTierSel.value) +
-      ' · 浮度区间 <b>' + it.min + ' – ' + it.max + '</b>（宽度 ' + d.toFixed(2) + '）' +
-      ' · 这件每 0.01 归一化浮度 ≈ ' + (d * 0.01).toFixed(4) + ' 实际浮度' +
+      ' · 浮度区间 <b>' + it.min + ' – ' + it.max + '</b>（跨度 ' + d.toFixed(2) + '，0% = 最崭新端，100% = 最旧端）' +
       ' · 该档需要 <b>' + need + '</b> 件材料';
   }
   function addMaterial() {
@@ -347,7 +346,7 @@
     var allPriced = pricedCount === res.outcomes.length;
     var stats = [];
     stats.push(['材料数', res.n + ' / ' + res.need, '']);
-    stats.push(['平均归一化浮度', res.avgNorm.toFixed(6), '']);
+    stats.push(['材料平均磨损', (res.avgNorm * 100).toFixed(2) + '%', '', '每件材料在自己浮度区间中的相对位置取平均：0% = 全部取最崭新端，100% = 全部取最旧端']);
     stats.push(['总成本', '¥' + fmt(cost), '']);
     if (allPriced) {
       var profit = ev - cost;
@@ -368,7 +367,8 @@
       stats.push(['期望收益', '缺 ' + (res.outcomes.length - pricedCount) + ' 个售价', '']);
     }
     $('#calc-summary').innerHTML = stats.map(function (s) {
-      return '<div class="stat ' + s[2] + '"><div class="k">' + esc(s[0]) + '</div><div class="v">' + esc(s[1]) + '</div></div>';
+      var title = s[3] ? ' title="' + esc(s[3]) + '"' : '';
+      return '<div class="stat ' + s[2] + '"' + title + '><div class="k">' + esc(s[0]) + '</div><div class="v">' + esc(s[1]) + '</div></div>';
     }).join('');
 
     var html = rows.map(function (r) {
@@ -427,7 +427,7 @@
     computeCalc();
     var msg = $('#calc-msg');
     msg.className = 'hint msg-ok';
-    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（平均归一化浮度 = 0.06，两个产出都是崭新出厂）。成本/售价请自行填写。';
+    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（材料平均磨损 = 6%，两个产出都是崭新出厂）。成本/售价请自行填写。';
   }
 
   // ================= 标签页 2：卡磨损阈值 =================
@@ -445,15 +445,16 @@
     var pool = poolByName[thPoolSel.value];
     var tier = thTierSel.value;
     var target = thTargetSel.value;
-    var avg = Number(thAvgIn.value);
-    if (isNaN(avg)) avg = 0;
-    avg = Math.max(0, Math.min(1, avg));
+    var avgPct = Number(thAvgIn.value);
+    if (isNaN(avgPct)) avgPct = 0;
+    avgPct = Math.max(0, Math.min(100, avgPct));
+    var avg = avgPct / 100;
     var outs = nextOutcomes(pool, tier, false);
     var html = outs.map(function (o) {
       var cells = '';
       TIER_LIST.forEach(function (t) {
         var r = tierRangeForAvg(o, t);
-        var txt = r[0] < r[1] ? r[0].toFixed(4) + '–' + r[1].toFixed(4) : '—';
+        var txt = r[0] < r[1] ? (r[0] * 100).toFixed(2) + '%–' + (r[1] * 100).toFixed(2) + '%' : '—';
         cells += '<td class="num' + (t === target ? ' hl' : '') + '">' + txt + '</td>';
       });
       var f = o.min + avg * (o.max - o.min);
@@ -487,15 +488,18 @@
     return best;
   }
   function initWear() {
-    // 类别（AK-47、AUG…）：按最新饰品问世时间从近到远
+    // 类别（AK-47、AUG…）：普通枪械按最新饰品问世时间从近到远；刀具、手套两组排在一起放在最后
     var weapons = {};
+    var weaponKind = {};
     WEAR.forEach(function (r) {
       var wz = weaponZhOf(r);
       WEAPON_ZH[r.weapon] = wz;
+      weaponKind[wz] = r.cat === 'Knives' ? 1 : r.cat === 'Gloves' ? 2 : 0;
       var d = rowDate(r);
       if (!weapons[wz] || d > weapons[wz]) weapons[wz] = d;
     });
     Object.keys(weapons).sort(function (a, b) {
+      if (weaponKind[a] !== weaponKind[b]) return weaponKind[a] - weaponKind[b];
       if (weapons[a] !== weapons[b]) return weapons[a] < weapons[b] ? 1 : -1;
       return a.localeCompare(b, 'zh');
     }).forEach(function (w) {
@@ -554,8 +558,6 @@
       return '<tr>' +
         '<td>' + esc(r.zh) + '</td>' +
         '<td>' + esc(weaponZhOf(r)) + '</td>' +
-        '<td>' + esc(r.pattern) + '</td>' +
-        '<td class="num">' + esc(r.pi) + '</td>' +
         '<td>' + esc(RARITY_ZH[r.rarity] || r.rarity) + '</td>' +
         '<td class="num">' + r.min + '</td>' +
         '<td class="num">' + r.max + '</td>' +
@@ -563,7 +565,7 @@
         '<td class="col-cell" title="' + esc(r.col) + '">' + esc(r.col || '—') + '</td>' +
         '</tr>';
     }).join('');
-    $('#wear-body').innerHTML = html || '<tr><td colspan="9" class="empty">没有匹配的饰品</td></tr>';
+    $('#wear-body').innerHTML = html || '<tr><td colspan="7" class="empty">没有匹配的饰品</td></tr>';
   }
 
   // ================= 初始化 & 事件 =================
