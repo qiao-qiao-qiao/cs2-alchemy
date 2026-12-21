@@ -443,6 +443,10 @@
   var thPoolSel = $('#th-pool'), thTierSel = $('#th-tier');
   var thTargetOut = $('#th-target-out'), thTargetFloat = $('#th-target-float'), thMsg = $('#th-msg');
   function fmtWear(x) { return String(Math.round(x * 10000) / 10000); }
+  function floorTo(x, d) {
+    var p = Math.pow(10, d);
+    return Math.floor((x + 1e-9) * p) / p;
+  }
   function tierUpper(t) {
     var up = 1;
     for (var i = 0; i < WEAR_BOUNDS.length; i++) {
@@ -480,14 +484,14 @@
     var target = (idx >= 0 && idx < outs.length) ? outs[idx] : null;
     var tf = Number(thTargetFloat.value);
     var valid = target && !isNaN(tf) && tf >= target.min - 1e-9 && tf <= target.max + 1e-9;
-    var avg = null, targetTier = null, xMax = null;
+    var avg = null, xMax = null, targetTier = null;
     if (valid) {
       avg = (tf - target.min) / (target.max - target.min);
       if (target.max === target.min) avg = 0;
-      targetTier = wearTier(tf);
       xMax = Math.min(1, 10 * avg);
+      targetTier = wearTier(tf);
       var up = tierUpper(targetTier);
-      var margin = Math.max(0, up - tf);
+      var margin = floorTo(Math.max(0, up - tf), 4);
       var boundNote = '';
       for (var bi = 0; bi < WEAR_BOUNDS.length; bi++) {
         var bound = Math.min(WEAR_BOUNDS[bi][1], 1);
@@ -496,17 +500,21 @@
             '」，要「' + WEAR_ZH[TIER_LIST[bi]] + '」需要小于 ' + fmtWear(bound) + '）';
         }
       }
+      var avgShow = floorTo(avg, 6);
+      var xShow = floorTo(xMax, 6);
       var nineTxt;
-      if (targetTier === 'BS' && xMax >= 1) {
-        nineTxt = '一打九（其余 9 件都取最崭新端）：第 10 件高磨损材料没有限制，磨损多高都可以';
-      } else if (xMax >= 1) {
-        nineTxt = '一打九（其余 9 件都取最崭新端）：第 10 件高磨损材料的相对磨损上限 ' + xMax.toFixed(4) + ' = 1，即磨损多高都可以';
+      if (xMax >= 1) {
+        var worstOut = target.min + 0.1 * (target.max - target.min);
+        nineTxt = '一打九（其余 9 件都取各自最崭新端）：第 10 件高磨损材料没有限制，哪怕取到最旧端，产物磨损最多 ' +
+          floorTo(worstOut, 4).toFixed(4) + ' ≤ 目标 ' + tf.toFixed(4);
       } else {
-        nineTxt = '一打九（其余 9 件都取最崭新端）：第 10 件高磨损材料的相对磨损上限 ' + xMax.toFixed(4) +
-          '（= 材料平均磨损 ' + avg.toFixed(4) + ' × 10），具体每种材料最多能买多高磨损见材料表最后一列';
+        var verify = target.min + (xMax / 10) * (target.max - target.min);
+        nineTxt = '一打九（其余 9 件都取各自最崭新端）：第 10 件高磨损材料的相对磨损上限 <b>' + xShow.toFixed(6) +
+          '</b>（按它自己的磨损区间换算成实际磨损上限，见材料表最后一列）；按上限代入验证：产物磨损 = ' + floorTo(verify, 4).toFixed(4) +
+          ' ≤ 目标 ' + tf.toFixed(4);
       }
       thMsg.className = 'hint msg-ok';
-      thMsg.innerHTML = '目标「<b>' + esc(itemFullName(target)) + '</b>」目标磨损 <b>' + tf.toFixed(4) + '</b> → 材料平均磨损 <b>' + avg.toFixed(4) +
+      thMsg.innerHTML = '目标「<b>' + esc(itemFullName(target)) + '</b>」目标磨损 <b>' + tf.toFixed(4) + '</b> → 材料平均磨损上限 <b>' + avgShow.toFixed(6) +
         '</b>（0 = 全部取最崭新端，1 = 全部取最旧端）· 该产出处于「' + WEAR_ZH[targetTier] + '」，距 ' + fmtWear(up) + ' 边界还剩 ' + margin.toFixed(4) + boundNote +
         '<br>' + nineTxt + '。若 9 件填充料来自别的收藏品，目标产出的概率 = 10% ÷ ' + outs.length + ' = ' + (10 / outs.length).toFixed(2) + '%';
     } else if (target) {
@@ -521,11 +529,11 @@
     var matHtml = mats.map(function (m) {
       var fCell = '—', tCell = '—', nCell = '—';
       if (avg != null) {
-        var f = m.min + avg * (m.max - m.min);
+        var f = floorTo(m.min + avg * (m.max - m.min), 4);
         var mt = wearTier(f);
         fCell = f.toFixed(4);
         tCell = '<span class="tier ' + mt + '">' + WEAR_ZH[mt] + '</span>';
-        var fm = m.min + xMax * (m.max - m.min);
+        var fm = floorTo(m.min + xMax * (m.max - m.min), 4);
         var nmt = wearTier(fm);
         nCell = fm.toFixed(4) + ' <span class="tier ' + nmt + '">' + WEAR_ZH[nmt] + '</span>';
       }
@@ -545,7 +553,7 @@
     var html = outs.map(function (o) {
       var fCell = '—', tCell = '—';
       if (avg != null) {
-        var f = o.min + avg * (o.max - o.min);
+        var f = floorTo(o.min + avg * (o.max - o.min), 4);
         var tr = wearTier(f);
         fCell = f.toFixed(4);
         tCell = '<span class="tier ' + tr + '">' + WEAR_ZH[tr] + '</span>';
