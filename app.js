@@ -15,6 +15,20 @@
     var c = RARITY_COLOR[name] || '#e6ebf2';
     return '<span class="rarity" style="color:' + c + ';font-weight:600">' + esc(name) + '</span>';
   }
+
+  // ---------- 市场价（SteamDT，价格数据内联在页面里） ----------
+  var PRICES = window.CS2_PRICES || null;
+  var PLATFORM_ZH = { BUFF: '网易 BUFF', YOUPIN: '悠悠有品', C5: 'C5GAME', HALOSKINS: 'HaloSkins', STEAM: 'Steam 市场' };
+  var curPlatform = '';
+  function marketPrice(id, tier) {
+    if (!PRICES || !PRICES.items || !curPlatform) return null;
+    var it = PRICES.items[id];
+    if (!it) return null;
+    var t = it[tier];
+    if (!t) return null;
+    var v = t[curPlatform];
+    return (v == null || isNaN(v)) ? null : Number(v);
+  }
   var TIER_LIST = ['FN', 'MW', 'FT', 'WW', 'BS'];
 
   var POOLS = window.CS2_POOLS || [];
@@ -233,9 +247,30 @@
   var materials = [];
   var calcPoolSel = $('#calc-pool'), calcTierSel = $('#calc-tier'), calcItemSel = $('#calc-item');
   var calcFloatIn = $('#calc-float'), calcCostIn = $('#calc-cost');
-  var calcStChk = $('#calc-st'), calcFeeIn = $('#calc-fee');
+  var calcStChk = $('#calc-st'), calcFeeIn = $('#calc-fee'), calcPlatformSel = $('#calc-platform');
 
+  function initPlatforms() {
+    var plats = (PRICES && PRICES.platforms) || [];
+    if (!plats.length) {
+      calcPlatformSel.innerHTML = '<option value="">无价格数据</option>';
+      calcPlatformSel.disabled = true;
+      var pi = $('#calc-price-info'); if (pi) pi.textContent = '未加载价格数据';
+      return;
+    }
+    calcPlatformSel.innerHTML = plats.map(function (p) {
+      return '<option value="' + esc(p) + '">' + esc(PLATFORM_ZH[p] || p) + '</option>';
+    }).join('');
+    if (!curPlatform || plats.indexOf(curPlatform) < 0) curPlatform = plats.indexOf('BUFF') >= 0 ? 'BUFF' : plats[0];
+    calcPlatformSel.value = curPlatform;
+    var pi2 = $('#calc-price-info');
+    if (pi2 && PRICES.updated) {
+      var d = new Date(PRICES.updated * 1000);
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      pi2.textContent = '更新于 ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+  }
   function initCalc() {
+    initPlatforms();
     poolOptions(calcPoolSel);
     calcPoolSel.value = '猎杀者收藏品';
     refreshCalcTiers();
@@ -278,13 +313,14 @@
     if (!it) return;
     var tier = calcTierSel.value;
     var f = calcFloatIn.value === '' ? it.min : Number(calcFloatIn.value);
-    var c = calcCostIn.value === '' ? 0 : Number(calcCostIn.value);
     var msg = $('#calc-msg');
     if (isNaN(f) || f < it.min - 1e-9 || f > it.max + 1e-9) {
       msg.className = 'hint msg-error';
       msg.textContent = '磨损值必须在 [' + it.min + ', ' + it.max + '] 之间';
       return;
     }
+    // 没填成本时自动带出当前平台的同磨损档市场价
+    var c = calcCostIn.value === '' ? (marketPrice(it.id, wearTier(f)) || 0) : Number(calcCostIn.value);
     var curRarity = materials.length ? materials[0].rarity : null;
     if (curRarity && curRarity !== tier) {
       msg.className = 'hint msg-error';
@@ -317,12 +353,13 @@
     }
     box.innerHTML = materials.map(function (m, i) {
       var bad = m.float < m.min - 1e-9 || m.float > m.max + 1e-9;
+      var mp = marketPrice(m.id, wearTier(m.float));
       return '<div class="mat-row' + (bad ? ' bad' : '') + '" data-i="' + i + '">' +
         '<span class="idx">' + (i + 1) + '</span>' +
         '<span class="name"><span class="zh">' + esc(m.zh) + '</span>' +
         '<span class="meta"> · ' + esc(m.collection) + ' · 磨损 ' + m.min + '–' + m.max + '</span></span>' +
         '<input type="number" class="m-float" step="0.000001" min="0" max="1" value="' + m.float + '" title="磨损值">' +
-        '<input type="number" class="m-cost" step="0.01" min="0" value="' + m.price + '" title="成本 ¥">' +
+        '<input type="number" class="m-cost" step="0.01" min="0" value="' + (m.price ? m.price : '') + '" placeholder="' + (mp != null ? mp : '0') + '" title="成本 ¥' + (mp != null ? '（' + (PLATFORM_ZH[curPlatform] || curPlatform) + '市场价 ' + mp + '）' : '') + '">' +
         '<button class="del" title="删除">×</button>' +
         '</div>';
     }).join('');
@@ -355,10 +392,12 @@
     materials.forEach(function (m) { cost += Number(m.price) || 0; });
     var pricedCount = 0, ev = 0;
     var rows = res.outcomes.map(function (o) {
-      var p = getPrice(o.item.id, o.tier);
+      var ov = getPrice(o.item.id, o.tier);
+      var mp = marketPrice(o.item.id, o.tier);
+      var p = ov != null ? ov : mp;
       var net = null;
       if (p != null) { pricedCount++; net = p * (1 - fee / 100); ev += o.prob * net; }
-      return { o: o, price: p, net: net };
+      return { o: o, price: p, net: net, ov: ov, mp: mp };
     });
     var allPriced = pricedCount === res.outcomes.length;
     var stats = [];
@@ -390,8 +429,9 @@
 
     var html = rows.map(function (r) {
       var o = r.o;
-      var inp = '<input class="price-input" type="number" step="0.01" min="0" data-id="' + esc(o.item.id) +
-        '" data-tier="' + o.tier + '" value="' + (r.price == null ? '' : r.price) + '" placeholder="—">';
+      var inp = '<input class="price-input' + (r.ov == null && r.mp != null ? ' auto' : '') + '" type="number" step="0.01" min="0" data-id="' + esc(o.item.id) +
+        '" data-tier="' + o.tier + '" value="' + (r.ov == null ? '' : r.ov) + '" placeholder="' + (r.mp != null ? r.mp : '—') + '"' +
+        ' title="' + (r.mp != null ? (PLATFORM_ZH[curPlatform] || curPlatform) + ' 市场价：¥' + r.mp + '；填写可覆盖，清空恢复市场价' : '手动填写售价') + '">';
       return '<tr>' +
         '<td><span class="zh">' + esc(itemFullName(o.item)) + '</span></td>' +
         '<td>' + esc(o.collection) + '</td>' +
@@ -430,7 +470,8 @@
       for (var i = 0; i < s[2]; i++) {
         arr.push({
           id: it.id, zh: it.zh, en: it.en, min: it.min, max: it.max,
-          collection: pool.name, rarity: tier, float: s[1], price: 0
+          collection: pool.name, rarity: tier, float: s[1],
+          price: marketPrice(it.id, wearTier(s[1])) || 0
         });
       }
     });
@@ -444,7 +485,7 @@
     computeCalc();
     var msg = $('#calc-msg');
     msg.className = 'hint msg-ok';
-    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（材料平均磨损 = 0.0600，两个产出都是崭新出厂）。成本/售价请自行填写。';
+    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（材料平均磨损 = 0.0600，两个产出都是崭新出厂）。成本和售价已按当前平台的市场价自动带出，可手动修改。';
   }
 
   // ================= 标签页 2：卡磨损阈值 =================
@@ -580,6 +621,247 @@
       '（共 ' + outs.length + ' 种，每种概率相同）';
   }
 
+  // ================= 标签页：找配方 =================
+  var optPlatformSel = $('#opt-platform'), optFeeIn = $('#opt-fee'), optTypeSel = $('#opt-type');
+  var optProfitChk = $('#opt-profit'), optSafeChk = $('#opt-safe');
+  var optBody = $('#opt-body'), optMsg = $('#opt-msg');
+  var TIER_LO_HI = { FN: [0, 0.07], MW: [0.07, 0.15], FT: [0.15, 0.38], WW: [0.38, 0.45], BS: [0.45, 1] };
+  var optResults = [], optShown = [], optDirty = true, optBusy = false;
+  var optOutCache = {};
+
+  function assumedFloat(o, W) {
+    var b = TIER_LO_HI[W];
+    var lo = b[0], hi = b[1];
+    if (o.max <= lo + 1e-9 || o.min >= hi - 1e-9) return null;
+    var f = (W === 'BS') ? o.max : Math.min(o.max, hi - 0.0001);
+    if (f < o.min) f = o.min;
+    if (f <= lo + 1e-9 || (W !== 'BS' && f >= hi - 1e-9)) return null;
+    return f;
+  }
+  function getOutcomeInfos(unit) {
+    var key = unit.pool.name + '|' + unit.matRarity;
+    if (optOutCache[key]) return optOutCache[key];
+    var infos = (unit.outs || []).map(function (o) {
+      return { o: o, prices: TIER_LIST.map(function (W) { return marketPrice(o.id, W); }) };
+    });
+    optOutCache[key] = infos;
+    return infos;
+  }
+  function buildUnits() {
+    var byRarity = {};
+    TIERS.forEach(function (t) { byRarity[t] = []; });
+    POOLS.forEach(function (p) {
+      TIERS.forEach(function (t) {
+        if (!canAlchemy(p, t)) return;
+        var items = p.tiers[t] || [];
+        var outs = nextOutcomes(p, t, false);
+        if (!items.length || !outs.length) return;
+        var need = t === '隐秘级' ? 5 : 10;
+        var bestByW = {};
+        items.forEach(function (it) {
+          TIER_LIST.forEach(function (W) {
+            var pr = marketPrice(it.id, W);
+            if (pr == null || pr <= 0) return;
+            var af = assumedFloat(it, W);
+            if (af == null) return;
+            if (!bestByW[W] || pr < bestByW[W].price) {
+              bestByW[W] = { pool: p, matRarity: t, W: W, item: it, price: pr, float: af, need: need, outs: outs };
+            }
+          });
+        });
+        var list = Object.keys(bestByW).map(function (W) { return bestByW[W]; });
+        if (!list.length) return;
+        list.forEach(function (u) { u.norm = (u.float - u.item.min) / (u.item.max - u.item.min); });
+        list.sort(function (a, b) { return a.price - b.price; });
+        var keep = [list[0]];
+        var lowNorm = list.slice().sort(function (a, b) { return a.norm - b.norm; })[0];
+        if (lowNorm && lowNorm !== keep[0]) keep.push(lowNorm);
+        keep.forEach(function (u) { byRarity[t].push(u); });
+      });
+    });
+    return byRarity;
+  }
+  function evalRecipe(parts, feePct) {
+    var N = 0, cost = 0, avgSum = 0, i, j, k;
+    for (i = 0; i < parts.length; i++) {
+      N += parts[i].count;
+      cost += parts[i].count * parts[i].unit.price;
+      avgSum += parts[i].count * parts[i].unit.norm;
+    }
+    var avg = avgSum / N;
+    var feeMul = 1 - feePct / 100;
+    var ev = 0, worstNet = Infinity;
+    var probs = [], nets = [];
+    for (j = 0; j < parts.length; j++) {
+      var u = parts[j].unit;
+      var infos = getOutcomeInfos(u);
+      var share = parts[j].count / N;
+      for (k = 0; k < infos.length; k++) {
+        var info = infos[k];
+        var o = info.o;
+        var f = o.min + avg * (o.max - o.min);
+        var t = wearTier(f);
+        var pr = info.prices[TIER_LIST.indexOf(t)];
+        if (pr == null) return null;
+        var net = pr * feeMul;
+        var prob = share / infos.length;
+        ev += prob * net;
+        if (net < worstNet) worstNet = net;
+        probs.push(prob); nets.push(net);
+      }
+    }
+    var pProfit = 0;
+    for (i = 0; i < probs.length; i++) if (nets[i] > cost) pProfit += probs[i];
+    var profit = ev - cost;
+    return { cost: cost, ev: ev, profit: profit, roi: cost > 0 ? profit / cost : null, worstProfit: worstNet - cost, pProfit: pProfit, avg: avg, parts: parts };
+  }
+  function optRun() {
+    if (optBusy) return;
+    if (!PRICES || !PRICES.items || !curPlatform) {
+      optMsg.className = 'hint msg-error';
+      optMsg.textContent = '还没有价格数据，无法搜索配方。';
+      return;
+    }
+    optBusy = true; optDirty = false;
+    optMsg.className = 'hint'; optMsg.textContent = '正在计算配方…';
+    optBody.innerHTML = '';
+    setTimeout(function () {
+      var t0 = Date.now();
+      var fee = Number(optFeeIn.value);
+      if (isNaN(fee) || fee < 0) fee = 0;
+      optOutCache = {};
+      var unitsBy = buildUnits();
+      var results = [];
+      var pureCount = 0, mixedCount = 0;
+      TIERS.forEach(function (t) {
+        var units = unitsBy[t];
+        units.forEach(function (u) {
+          pureCount++;
+          var res = evalRecipe([{ unit: u, count: u.need }], fee);
+          if (res) results.push({ type: 'pure', res: res });
+        });
+        for (var i = 0; i < units.length; i++) {
+          for (var j = i + 1; j < units.length; j++) {
+            var a = units[i], b = units[j];
+            if (a.pool === b.pool && a.W === b.W) continue;
+            var N = a.need;
+            for (var k = 1; k < N; k++) {
+              mixedCount++;
+              var res2 = evalRecipe([{ unit: a, count: k }, { unit: b, count: N - k }], fee);
+              if (res2) results.push({ type: 'mixed', res: res2 });
+            }
+          }
+        }
+      });
+      results.sort(function (x, y) { return y.res.profit - x.res.profit; });
+      optResults = results;
+      optBusy = false;
+      var pos = 0, safe = 0;
+      results.forEach(function (r) { if (r.res.profit > 0) pos++; if (r.res.worstProfit > 0) safe++; });
+      optMsg.className = 'hint';
+      optMsg.textContent = '共评估 纯收藏品配方 ' + pureCount + ' 个、混合配方 ' + mixedCount + ' 个，其中正期望 ' + pos + ' 个、保底稳赚 ' + safe +
+        ' 个（耗时 ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒，按 ' + (PLATFORM_ZH[curPlatform] || curPlatform) + ' 市场价）';
+      optRender();
+    }, 30);
+  }
+  function optRender() {
+    var type = optTypeSel.value, onlyProfit = optProfitChk.checked, onlySafe = optSafeChk.checked;
+    var list = optResults.filter(function (r) {
+      if (type !== 'all' && r.type !== type) return false;
+      if (onlyProfit && r.res.profit <= 0) return false;
+      if (onlySafe && r.res.worstProfit <= 0) return false;
+      return true;
+    });
+    optShown = list.slice(0, 100);
+    if (!optShown.length) {
+      optBody.innerHTML = '<tr><td colspan="9" class="empty">没有符合条件的配方' +
+        (optResults.length ? '（共评估 ' + optResults.length + ' 个，可取消筛选条件）' : '') + '</td></tr>';
+      return;
+    }
+    optBody.innerHTML = optShown.map(function (r, idx) {
+      var res = r.res;
+      var partsHtml = res.parts.map(function (p) {
+        var u = p.unit;
+        return p.count + ' × ' + esc(u.pool.name) + ' · ' + esc(u.matRarity) + ' → <b>' + esc(itemFullName(u.item)) +
+          '</b>（' + WEAR_ZH[u.W] + '，磨损≈' + u.float.toFixed(4) + '，¥' + u.price + '）';
+      }).join('<br>');
+      var tag = r.type === 'pure' ? '<span class="sr-tag mat">纯</span>' : '<span class="sr-tag out">混</span>';
+      return '<tr>' +
+        '<td>' + (idx + 1) + '</td>' +
+        '<td class="opt-recipe"><div class="opt-r1">' + tag + partsHtml + '</div>' +
+        '<div class="opt-r2">材料平均磨损 ' + res.avg.toFixed(4) + ' · 共 ' + res.parts[0].unit.need + ' 件</div></td>' +
+        '<td class="num">¥' + fmt(res.cost) + '</td>' +
+        '<td class="num">¥' + fmt(res.ev) + '</td>' +
+        '<td class="num ' + (res.profit >= 0 ? 'good' : 'bad') + '">' + (res.profit >= 0 ? '+' : '') + '¥' + fmt(res.profit) + '</td>' +
+        '<td class="num ' + (res.roi != null && res.roi >= 0 ? 'good' : 'bad') + '">' + (res.roi == null ? '—' : pct(res.roi, 1)) + '</td>' +
+        '<td class="num ' + (res.worstProfit >= 0 ? 'good' : 'bad') + '">' + (res.worstProfit >= 0 ? '+' : '') + '¥' + fmt(res.worstProfit) + '</td>' +
+        '<td class="num">' + pct(res.pProfit, 1) + '</td>' +
+        '<td><button type="button" class="opt-load" data-i="' + idx + '">载入计算器</button></td>' +
+        '</tr>';
+    }).join('');
+  }
+  function optLoad(r) {
+    if (!r) return;
+    var arr = [];
+    r.res.parts.forEach(function (p) {
+      var u = p.unit;
+      for (var i = 0; i < p.count; i++) {
+        arr.push({
+          id: u.item.id, zh: u.item.zh, en: u.item.en, min: u.item.min, max: u.item.max,
+          collection: u.pool.name, rarity: u.matRarity, float: u.float, price: u.price
+        });
+      }
+    });
+    materials = arr;
+    var first = r.res.parts[0].unit;
+    switchTab('calc');
+    calcPoolSel.value = first.pool.name;
+    refreshCalcTiers();
+    calcTierSel.value = first.matRarity;
+    refreshCalcItems();
+    var items = first.pool.tiers[first.matRarity] || [];
+    for (var k = 0; k < items.length; k++) {
+      if (items[k].id === first.item.id) { calcItemSel.value = k; break; }
+    }
+    updateItemHint();
+    renderMaterials();
+    computeCalc();
+    var msg = $('#calc-msg');
+    msg.className = 'hint msg-ok';
+    msg.textContent = '已载入' + (r.type === 'pure' ? '纯收藏品' : '混合') + '配方，可继续手动调整材料磨损值和价格（售价按市场价自动带出）。';
+  }
+  function optEnsure() {
+    if (optDirty || !optResults.length) optRun();
+  }
+  function initOpt() {
+    if (PRICES && PRICES.platforms) {
+      optPlatformSel.innerHTML = PRICES.platforms.map(function (p) {
+        return '<option value="' + esc(p) + '">' + esc(PLATFORM_ZH[p] || p) + '</option>';
+      }).join('');
+      optPlatformSel.value = curPlatform;
+      var oi = $('#opt-info');
+      if (oi && PRICES.updated) oi.textContent = '市场价格更新于 ' + new Date(PRICES.updated * 1000).toLocaleString();
+    }
+    optPlatformSel.addEventListener('change', function () {
+      curPlatform = optPlatformSel.value;
+      if (calcPlatformSel) calcPlatformSel.value = curPlatform;
+      optDirty = true;
+      renderMaterials();
+      computeCalc();
+      if ($('#tab-opt').classList.contains('active')) optRun();
+    });
+    optFeeIn.addEventListener('change', function () { optDirty = true; if ($('#tab-opt').classList.contains('active')) optRun(); });
+    optTypeSel.addEventListener('change', optRender);
+    optProfitChk.addEventListener('change', optRender);
+    optSafeChk.addEventListener('change', optRender);
+    $('#opt-run').addEventListener('click', optRun);
+    optBody.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.opt-load');
+      if (!btn) return;
+      optLoad(optShown[parseInt(btn.getAttribute('data-i'), 10)]);
+    });
+  }
+
   // ================= 标签页 3：磨损查询 =================
   var wearSearch = $('#wear-search'), wearTiers = $('#wear-tiers');
   var wearWeapon = $('#wear-weapon'), wearCol = $('#wear-col'), wearRarity = $('#wear-rarity');
@@ -702,6 +984,7 @@
       x.classList.toggle('active', x.id === 'tab-' + name);
     });
     if (name === 'fav') favRender();
+    if (name === 'opt') optEnsure();
   }
   function initTabs() {
     $all('#tabs button').forEach(function (b) {
@@ -957,6 +1240,13 @@
     $('#calc-demo').addEventListener('click', loadDemo);
     calcStChk.addEventListener('change', computeCalc);
     calcFeeIn.addEventListener('change', computeCalc);
+    calcPlatformSel.addEventListener('change', function () {
+      curPlatform = calcPlatformSel.value;
+      if (optPlatformSel) optPlatformSel.value = curPlatform;
+      optDirty = true;
+      renderMaterials();
+      computeCalc();
+    });
 
     var box = $('#calc-materials');
     box.addEventListener('change', function (e) {
@@ -1004,6 +1294,7 @@
     initSearch();
     initFav();
     initCalc();
+    initOpt();
     initCalcEvents();
     initThreshold();
     initThresholdEvents();

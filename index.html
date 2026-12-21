@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CS2 炼金工具</title>
-<link rel="stylesheet" href="style.css?v=1797815202">
+<link rel="stylesheet" href="style.css?v=1797819945">
 </head>
 <body>
 <header>
@@ -17,6 +17,7 @@
   </div>
   <nav class="tabs" id="tabs">
     <button data-tab="calc" class="active">炼金计算器</button>
+    <button data-tab="opt">找配方</button>
     <button data-tab="threshold">卡磨损阈值</button>
     <button data-tab="wear">磨损查询</button>
     <button data-tab="fav">收藏</button>
@@ -59,6 +60,7 @@
           <span>已添加材料 <b id="calc-count">0</b> / <b id="calc-need">10</b></span>
           <span class="mat-ops">
             <label class="inline"><input type="checkbox" id="calc-st"> 暗金 StatTrak（仅隐秘级有效，不出手套）</label>
+            <label class="inline">市场价来源 <select id="calc-platform"></select></label>
             <label class="inline">卖出手续费 % <input id="calc-fee" type="number" step="0.1" min="0" max="50" value="2.5"></label>
             <button id="calc-demo" class="ghost" title="载入 10 件猎杀者收藏品保密级示例">示例</button>
             <button id="calc-clear" class="ghost">清空</button>
@@ -85,9 +87,53 @@
           </table>
         </div>
         <p class="hint">
-          售价按「物品 × 磨损档」记在本机浏览器里，下次打开还在（仅本次会话方便用，之后会接自动价格）。
+          售价会自动带出当前「市场价来源」的在售最低价（来自 SteamDT，<span id="calc-price-info">未加载价格数据</span>）；
+          手动填写则覆盖市场价，清空输入框恢复市场价。材料成本默认也会带出市场价，可手动改。
           成品磨损 = 把每件材料按它自己的磨损区间换算成 0–1 的相对位置（0 = 最崭新端，1 = 最旧端）后取平均，再映射到产出自己的区间算出来（结果是确定的，没有随机）。
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 找配方 ============ -->
+  <section id="tab-opt" class="tab">
+    <div class="panel">
+      <h2>找配方（按市场价找高利润炼金方案）</h2>
+      <div class="form-row">
+        <label>市场价来源
+          <select id="opt-platform"></select>
+        </label>
+        <label>卖出手续费 %
+          <input id="opt-fee" type="number" step="0.1" min="0" max="50" value="2.5">
+        </label>
+        <label>配方类型
+          <select id="opt-type">
+            <option value="all">全部</option>
+            <option value="pure">纯收藏品（10 件同一收藏品）</option>
+            <option value="mixed">混合收藏品（含一打九）</option>
+          </select>
+        </label>
+        <label class="inline"><input type="checkbox" id="opt-profit"> 只看正期望利润</label>
+        <label class="inline"><input type="checkbox" id="opt-safe"> 只看保底稳赚（最差也赚）</label>
+        <button id="opt-run" class="primary">重新计算配方</button>
+      </div>
+      <p class="hint">
+        按当前平台「各磨损档最低在售价」买入材料，材料磨损按该档最差磨损值保守估算产出磨损（实际买到更低磨损只会更好）。
+        纯收藏品 = 10 件同收藏品同品级材料；混合 = 两种收藏品按件数搭配（k 件 A + (N−k) 件 B，含 1+9），概率按各自件数分。
+        <span id="opt-info"></span>
+      </p>
+      <div class="hint" id="opt-msg"></div>
+      <div class="table-wrap tall">
+        <table id="opt-table">
+          <thead>
+            <tr>
+              <th>#</th><th>配方</th>
+              <th class="num">材料成本</th><th class="num">期望收益</th><th class="num">期望利润</th>
+              <th class="num">收益率</th><th class="num">最差利润</th><th class="num">盈利概率</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="opt-body"></tbody>
+        </table>
       </div>
     </div>
   </section>
@@ -219,7 +265,8 @@
   磨损档阈值：崭新出厂 ≤ 0.07 · 略有磨损 ≤ 0.15 · 久经沙场 ≤ 0.38 · 破损不堪 ≤ 0.45 · 战痕累累 ≤ 1.00
 </footer>
 
-<script src="data.js?v=1797815202"></script>
-<script src="app.js?v=1797815202"></script>
+<script src="data.js?v=1797819945"></script>
+<script src="prices.js?v=1797819945"></script>
+<script src="app.js?v=1797819945"></script>
 </body>
 </html>
