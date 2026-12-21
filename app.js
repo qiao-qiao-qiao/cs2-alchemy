@@ -475,6 +475,12 @@
   var DATES = window.CS2_DATES || {};
   var WEAPON_ZH = {};
   var RARITY_ORDER = ['金色', '隐秘级', '保密级', '受限级', '军规级', '工业级', '消费级', '违禁品'];
+  var RARITY_RANK = {};
+  RARITY_ORDER.forEach(function (x, i) { RARITY_RANK[x] = i; });
+  function rarityRankOf(r) {
+    var x = RARITY_ZH[r.rarity] || r.rarity;
+    return (x in RARITY_RANK) ? RARITY_RANK[x] : 99;
+  }
   function weaponZhOf(r) {
     var p = String(r.zh || '').split('|')[0].replace(/[（(]★[)）]/g, '').trim();
     return p || r.weapon;
@@ -549,6 +555,14 @@
         }
       }
       return true;
+    });
+    // 按品级从高到低排列（金色刀/手套 → 隐秘级 → 保密级 → … → 违禁品），同级按类别名排
+    list.sort(function (a, b) {
+      var ra = rarityRankOf(a), rb = rarityRankOf(b);
+      if (ra !== rb) return ra - rb;
+      var wa = weaponZhOf(a), wb = weaponZhOf(b);
+      if (wa !== wb) return wa.localeCompare(wb, 'zh');
+      return a.zh.localeCompare(b.zh, 'zh');
     });
     $('#wear-count').textContent = '显示 ' + list.length + ' / ' + WEAR.length + ' 条';
     var html = list.map(function (r) {
