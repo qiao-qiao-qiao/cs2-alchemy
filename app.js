@@ -6,7 +6,7 @@
   for (var i = 0; i < TIERS.length - 1; i++) NEXT[TIERS[i]] = TIERS[i + 1];
   var WEAR_BOUNDS = [['FN', 0.07], ['MW', 0.15], ['FT', 0.38], ['WW', 0.45], ['BS', 1.000001]];
   var WEAR_ZH = { FN: '崭新出厂', MW: '略有磨损', FT: '久经沙场', WW: '破损不堪', BS: '战痕累累' };
-  var RARITY_ZH = { 'Covert': '隐秘级', 'Classified': '保密级', 'Restricted': '受限级', 'Mil-Spec Grade': '军规级', 'Industrial Grade': '工业级', 'Consumer Grade': '消费级', 'Extraordinary': '非凡（刀/手套）', 'Contraband': '违禁品' };
+  var RARITY_ZH = { 'Covert': '隐秘级', 'Classified': '保密级', 'Restricted': '受限级', 'Mil-Spec Grade': '军规级', 'Industrial Grade': '工业级', 'Consumer Grade': '消费级', 'Extraordinary': '金色', 'Contraband': '违禁品' };
   var TIER_LIST = ['FN', 'MW', 'FT', 'WW', 'BS'];
 
   var POOLS = window.CS2_POOLS || [];
@@ -474,7 +474,7 @@
   var wearWeapon = $('#wear-weapon'), wearCol = $('#wear-col'), wearRarity = $('#wear-rarity');
   var DATES = window.CS2_DATES || {};
   var WEAPON_ZH = {};
-  var RARITY_ORDER = ['隐秘级', '保密级', '受限级', '军规级', '工业级', '消费级', '非凡（刀/手套）', '违禁品'];
+  var RARITY_ORDER = ['金色', '隐秘级', '保密级', '受限级', '军规级', '工业级', '消费级', '违禁品'];
   function weaponZhOf(r) {
     var p = String(r.zh || '').split('|')[0].replace(/[（(]★[)）]/g, '').trim();
     return p || r.weapon;
