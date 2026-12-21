@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CS2 炼金工具</title>
-<link rel="stylesheet" href="style.css?v=1797812314">
+<link rel="stylesheet" href="style.css?v=1797812652">
 </head>
 <body>
 <header>
@@ -85,7 +85,7 @@
         </div>
         <p class="hint">
           售价按「物品 × 磨损档」记在本机浏览器里，下次打开还在（仅本次会话方便用，之后会接自动价格）。
-          成品磨损 = 把每件材料按它自己的磨损区间换算成百分比后取平均，再映射到产出自己的区间算出来（结果是确定的，没有随机）。
+          成品磨损 = 把每件材料按它自己的磨损区间换算成 0–1 的相对位置（0 = 最崭新端，1 = 最旧端）后取平均，再映射到产出自己的区间算出来（结果是确定的，没有随机）。
         </p>
       </div>
     </div>
@@ -106,30 +106,26 @@
         <label>品级（材料 → 产出）
           <select id="th-tier"></select>
         </label>
-        <label>试算平均磨损程度（%）
-          <input id="th-avg" type="number" step="0.1" min="0" max="100" value="5" title="0% = 所有材料都取各自最崭新端，100% = 都取最旧端">
+        <label>目标产出
+          <select id="th-target-out"></select>
         </label>
-        <label>目标档位
-          <select id="th-target">
-            <option value="FN">崭新出厂</option>
-            <option value="MW">略有磨损</option>
-            <option value="FT">久经沙场</option>
-            <option value="WW">破损不堪</option>
-            <option value="BS">战痕累累</option>
-          </select>
+        <label>目标磨损值
+          <input id="th-target-float" type="number" step="0.0001" min="0" max="1" value="0.0699" title="你希望这个产出最终达到的磨损值，例如卡在崭新出厂上限 0.0699">
         </label>
       </div>
       <p class="hint">
-        「平均磨损程度」= 每件材料在自己的磨损区间里换算成百分比（0% = 最崭新端，100% = 最旧端），再把所有材料取平均。
-        下面两张表分别列出<b>材料</b>和<b>产出</b>：产出表里每格是「平均磨损程度落在这个区间时，该产出处于这个磨损档」，高亮列是目标档位。
+        先选收藏品和品级跨度，再挑一个<b>目标产出</b>并填你希望它达到的<b>目标磨损值</b>（比如卡在 0.07 崭新出厂上限附近填 0.0699）。
+        页面会反推出需要的材料平均磨损（0 = 全部取最崭新端，1 = 全部取最旧端），
+        下面两张表分别列出每件材料该准备的磨损值，以及其他产出会分别变成什么磨损值、可能处在哪些磨损档。
       </p>
+      <div class="hint" id="th-msg"></div>
       <h3 class="sub-title" id="th-mat-title">材料</h3>
       <div class="table-wrap">
         <table id="th-mat-table">
           <thead>
             <tr>
               <th>材料</th><th class="num">磨损范围</th><th>可出磨损档</th>
-              <th class="num">试算磨损值</th><th>试算档位</th>
+              <th class="num">对应磨损值</th><th>磨损档</th>
             </tr>
           </thead>
           <tbody id="th-mat-body"></tbody>
@@ -142,7 +138,7 @@
             <tr>
               <th>产出</th><th class="num">概率</th><th class="num">磨损范围</th>
               <th class="num">崭新出厂</th><th class="num">略有磨损</th><th class="num">久经沙场</th><th class="num">破损不堪</th><th class="num">战痕累累</th>
-              <th class="num">试算磨损</th><th>试算档位</th>
+              <th class="num">对应磨损值</th><th>磨损档</th>
             </tr>
           </thead>
           <tbody id="th-body"></tbody>
@@ -200,7 +196,7 @@
   磨损档阈值：崭新出厂 ≤ 0.07 · 略有磨损 ≤ 0.15 · 久经沙场 ≤ 0.38 · 破损不堪 ≤ 0.45 · 战痕累累 ≤ 1.00
 </footer>
 
-<script src="data.js?v=1797812314"></script>
-<script src="app.js?v=1797812314"></script>
+<script src="data.js?v=1797812652"></script>
+<script src="app.js?v=1797812652"></script>
 </body>
 </html>

@@ -203,12 +203,9 @@
 
   // ---------- 通用：填充收藏品下拉 ----------
   function poolOptions(sel) {
-    var html = '';
-    POOLS.forEach(function (p) {
-      var cnt = Object.keys(p.tiers).reduce(function (s, k) { return s + p.tiers[k].length; }, 0) + p.rare.length;
-      html += '<option value="' + esc(p.name) + '">' + esc(p.name) + '（' + cnt + '）</option>';
-    });
-    sel.innerHTML = html;
+    sel.innerHTML = POOLS.map(function (p) {
+      return '<option value="' + esc(p.name) + '">' + esc(p.name) + '</option>';
+    }).join('');
   }
   function tierOptions(sel, pool) {
     var html = '';
@@ -265,7 +262,7 @@
     var d = it.max - it.min;
     var need = calcTierSel.value === '隐秘级' ? 5 : 10;
     h.innerHTML = '<b>' + esc(itemFullName(it)) + '</b> · 收藏品：' + esc(calcPoolSel.value) + ' · 档位：' + esc(calcTierSel.value) +
-      ' · 磨损区间 <b>' + it.min + ' – ' + it.max + '</b>（跨度 ' + d.toFixed(2) + '，0% = 最崭新端，100% = 最旧端）' +
+      ' · 磨损区间 <b>' + it.min + ' – ' + it.max + '</b>（跨度 ' + d.toFixed(2) + '，0 = 最崭新端，1 = 最旧端）' +
       ' · 该档需要 <b>' + need + '</b> 件材料';
   }
   function addMaterial() {
@@ -358,7 +355,7 @@
     var allPriced = pricedCount === res.outcomes.length;
     var stats = [];
     stats.push(['材料数', res.n + ' / ' + res.need, '']);
-    stats.push(['材料平均磨损', (res.avgNorm * 100).toFixed(2) + '%', '', '每件材料在自己磨损区间中的相对位置取平均：0% = 全部取最崭新端，100% = 全部取最旧端']);
+    stats.push(['材料平均磨损', res.avgNorm.toFixed(4), '', '每件材料在自己磨损区间中的相对位置取平均：0 = 全部取最崭新端，1 = 全部取最旧端']);
     stats.push(['总成本', '¥' + fmt(cost), '']);
     if (allPriced) {
       var profit = ev - cost;
@@ -439,11 +436,21 @@
     computeCalc();
     var msg = $('#calc-msg');
     msg.className = 'hint msg-ok';
-    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（材料平均磨损 = 6%，两个产出都是崭新出厂）。成本/售价请自行填写。';
+    msg.textContent = '已载入示例：10 件猎杀者收藏品 保密级（材料平均磨损 = 0.0600，两个产出都是崭新出厂）。成本/售价请自行填写。';
   }
 
   // ================= 标签页 2：卡磨损阈值 =================
-  var thPoolSel = $('#th-pool'), thTierSel = $('#th-tier'), thAvgIn = $('#th-avg'), thTargetSel = $('#th-target');
+  var thPoolSel = $('#th-pool'), thTierSel = $('#th-tier');
+  var thTargetOut = $('#th-target-out'), thTargetFloat = $('#th-target-float'), thMsg = $('#th-msg');
+  var TIER_BOUNDS = { FN: [0, 0.07], MW: [0.07, 0.15], FT: [0.15, 0.38], WW: [0.38, 0.45], BS: [0.45, 1] };
+  function fmtWear(x) { return String(Math.round(x * 10000) / 10000); }
+  function tierUpper(t) {
+    var up = 1;
+    for (var i = 0; i < WEAR_BOUNDS.length; i++) {
+      if (WEAR_BOUNDS[i][0] === t) up = Math.min(WEAR_BOUNDS[i][1], 1);
+    }
+    return up;
+  }
   function initThreshold() {
     poolOptions(thPoolSel);
     thPoolSel.value = '猎杀者收藏品';
@@ -451,33 +458,65 @@
   }
   function thRefreshTiers() {
     tierOptions(thTierSel, poolByName[thPoolSel.value]);
+    thRefreshOutcomes();
+  }
+  function thRefreshOutcomes() {
+    var pool = poolByName[thPoolSel.value];
+    var tier = thTierSel.value;
+    var outs = nextOutcomes(pool, tier, false);
+    var prev = parseInt(thTargetOut.value, 10);
+    thTargetOut.innerHTML = outs.map(function (o, i) {
+      return '<option value="' + i + '">' + esc(itemFullName(o)) + '（' + o.min + ' – ' + o.max + '）</option>';
+    }).join('');
+    if (!isNaN(prev) && prev < outs.length) thTargetOut.value = prev;
     thRender();
   }
   function thRender() {
     var pool = poolByName[thPoolSel.value];
     var tier = thTierSel.value;
-    var target = thTargetSel.value;
-    var avgPct = Number(thAvgIn.value);
-    if (isNaN(avgPct)) avgPct = 0;
-    avgPct = Math.max(0, Math.min(100, avgPct));
-    var avg = avgPct / 100;
     var need = tier === '隐秘级' ? 5 : 10;
     var mats = (pool && pool.tiers && pool.tiers[tier]) || [];
     var outs = nextOutcomes(pool, tier, false);
+    var idx = parseInt(thTargetOut.value, 10);
+    var target = (idx >= 0 && idx < outs.length) ? outs[idx] : null;
+    var tf = Number(thTargetFloat.value);
+    var valid = target && !isNaN(tf) && tf >= target.min - 1e-9 && tf <= target.max + 1e-9;
+    var avg = null, targetTier = null;
+    if (valid) {
+      avg = (tf - target.min) / (target.max - target.min);
+      if (target.max === target.min) avg = 0;
+      targetTier = wearTier(tf);
+      var up = tierUpper(targetTier);
+      var margin = Math.max(0, up - tf);
+      thMsg.className = 'hint msg-ok';
+      thMsg.innerHTML = '目标「<b>' + esc(itemFullName(target)) + '</b>」目标磨损 <b>' + tf.toFixed(4) + '</b> → 材料平均磨损 <b>' + avg.toFixed(4) +
+        '</b>（0 = 全部取最崭新端，1 = 全部取最旧端）· 该产出处于「' + WEAR_ZH[targetTier] + '」，距 ' + fmtWear(up) + ' 边界还剩 ' + margin.toFixed(4);
+    } else if (target) {
+      thMsg.className = 'hint msg-error';
+      thMsg.textContent = '目标磨损值必须在 ' + target.min + ' – ' + target.max + ' 之间（「' + itemFullName(target) + '」允许的范围）';
+    } else {
+      thMsg.className = 'hint';
+      thMsg.textContent = '';
+    }
 
     // 材料表
     var matHtml = mats.map(function (m) {
-      var f = m.min + avg * (m.max - m.min);
-      var mt = wearTier(f);
       var badges = possibleTiersOf(m.min, m.max).map(function (t) {
         return '<span class="tier ' + t + '">' + WEAR_ZH[t] + '</span>';
       }).join(' ');
+      var fCell = '—', tCell = '—';
+      if (avg != null) {
+        var f = m.min + avg * (m.max - m.min);
+        var mt = wearTier(f);
+        fCell = f.toFixed(4);
+        tCell = '<span class="tier ' + mt + '">' + WEAR_ZH[mt] + '</span>';
+      }
       return '<tr>' +
         '<td><span class="zh">' + esc(m.zh) + '</span><span class="en">' + esc(m.en) + '</span></td>' +
         '<td class="num">' + m.min + ' – ' + m.max + '</td>' +
         '<td>' + badges + '</td>' +
-        '<td class="num">' + f.toFixed(6) + '</td>' +
-        '<td><span class="tier ' + mt + '">' + WEAR_ZH[mt] + '</span></td>' +
+        '<td class="num">' + fCell + '</td>' +
+        '<td>' + tCell + '</td>' +
         '</tr>';
     }).join('');
     $('#th-mat-body').innerHTML = matHtml || '<tr><td colspan="5" class="empty">该品级没有材料</td></tr>';
@@ -488,18 +527,24 @@
     var html = outs.map(function (o) {
       var cells = '';
       TIER_LIST.forEach(function (t) {
-        var r = tierRangeForAvg(o, t);
-        var txt = r[0] < r[1] ? (r[0] * 100).toFixed(2) + '%–' + (r[1] * 100).toFixed(2) + '%' : '—';
-        cells += '<td class="num' + (t === target ? ' hl' : '') + '">' + txt + '</td>';
+        var b = TIER_BOUNDS[t];
+        var lo = Math.max(o.min, b[0]), hi = Math.min(o.max, b[1]);
+        var txt = hi > lo + 1e-12 ? fmtWear(lo) + '–' + fmtWear(hi) : '—';
+        cells += '<td class="num' + (t === targetTier ? ' hl' : '') + '">' + txt + '</td>';
       });
-      var f = o.min + avg * (o.max - o.min);
-      var tr = wearTier(f);
+      var fCell = '—', tCell = '—';
+      if (avg != null) {
+        var f = o.min + avg * (o.max - o.min);
+        var tr = wearTier(f);
+        fCell = f.toFixed(4);
+        tCell = '<span class="tier ' + tr + '">' + WEAR_ZH[tr] + '</span>';
+      }
       return '<tr>' +
         '<td><span class="zh">' + esc(o.zh) + '</span><span class="en">' + esc(o.en) + '</span></td>' +
         '<td class="num">' + probTxt + '</td>' +
         '<td class="num">' + o.min + ' – ' + o.max + '</td>' + cells +
-        '<td class="num">' + f.toFixed(6) + '</td>' +
-        '<td><span class="tier ' + tr + '">' + WEAR_ZH[tr] + '</span></td>' +
+        '<td class="num">' + fCell + '</td>' +
+        '<td>' + tCell + '</td>' +
         '</tr>';
     }).join('');
     $('#th-body').innerHTML = html || '<tr><td colspan="10" class="empty">该收藏品此档位没有可用产出</td></tr>';
@@ -716,8 +761,10 @@
     thPoolSel.value = collection;
     thRefreshTiers();
     var pool = poolByName[collection];
-    if (pool && canAlchemy(pool, materialRarity)) thTierSel.value = materialRarity;
-    thRender();
+    if (pool && canAlchemy(pool, materialRarity)) {
+      thTierSel.value = materialRarity;
+      thRefreshOutcomes();
+    }
   }
 
   function pickThSearch(e) {
@@ -797,9 +844,9 @@
 
   function initThresholdEvents() {
     thPoolSel.addEventListener('change', thRefreshTiers);
-    thTierSel.addEventListener('change', thRender);
-    thAvgIn.addEventListener('input', thRender);
-    thTargetSel.addEventListener('change', thRender);
+    thTierSel.addEventListener('change', thRefreshOutcomes);
+    thTargetOut.addEventListener('change', thRender);
+    thTargetFloat.addEventListener('input', thRender);
   }
 
   function initWearEvents() {
