@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CS2 炼金工具</title>
-<link rel="stylesheet" href="style.css?v=1797814667">
+<link rel="stylesheet" href="style.css?v=1797814917">
 </head>
 <body>
 <header>
@@ -19,6 +19,7 @@
     <button data-tab="calc" class="active">炼金计算器</button>
     <button data-tab="threshold">卡磨损阈值</button>
     <button data-tab="wear">磨损查询</button>
+    <button data-tab="fav">收藏</button>
   </nav>
 </header>
 
@@ -191,6 +192,26 @@
       </div>
     </div>
   </section>
+
+  <!-- ============ 收藏 ============ -->
+  <section id="tab-fav" class="tab">
+    <div class="panel">
+      <h2>我的收藏</h2>
+      <p class="hint">
+        在搜索框的结果里点右边的 ☆ 即可收藏。这里可以一键用于计算器 / 查看磨损阈值，或取消收藏。收藏保存在本机浏览器里。
+      </p>
+      <div class="table-wrap">
+        <table id="fav-table">
+          <thead>
+            <tr>
+              <th>名称</th><th>类型</th><th>收藏品</th><th>品级</th><th class="num">磨损范围</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="fav-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -198,7 +219,7 @@
   磨损档阈值：崭新出厂 ≤ 0.07 · 略有磨损 ≤ 0.15 · 久经沙场 ≤ 0.38 · 破损不堪 ≤ 0.45 · 战痕累累 ≤ 1.00
 </footer>
 
-<script src="data.js?v=1797814667"></script>
-<script src="app.js?v=1797814667"></script>
+<script src="data.js?v=1797814917"></script>
+<script src="app.js?v=1797814917"></script>
 </body>
 </html>

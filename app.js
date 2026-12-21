@@ -692,6 +692,7 @@
     $all('.tab').forEach(function (x) {
       x.classList.toggle('active', x.id === 'tab-' + name);
     });
+    if (name === 'fav') favRender();
   }
   function initTabs() {
     $all('#tabs button').forEach(function (b) {
@@ -772,20 +773,18 @@
     box.hidden = false;
   }
 
-  // 搜索框为空时显示：最近搜索 + 收藏
+  // 搜索框为空时显示：最近搜索（收藏统一放到顶部「收藏」页）
   function renderQuickList(box, which) {
     var h = histList.filter(function (e) { return which === 'calc' || e.kind === 'out'; }).slice(0, 10);
-    var f = favList.filter(function (e) { return which === 'calc' || e.kind === 'out'; });
-    var entries = h.concat(f);
     var html = '<div class="search-sec-title">最近搜索<button type="button" class="clear-hist">清空</button></div>';
     if (!h.length) html += '<div class="search-empty sm">暂无搜索记录（点搜索结果后会自动记录）</div>';
     else html += h.map(function (e, i) { return searchRowHtml(e, i); }).join('');
-    html += '<div class="search-sec-title">收藏</div>';
-    if (!f.length) html += '<div class="search-empty sm">暂无收藏（点搜索结果右边的 ☆ 收藏）</div>';
-    else html += f.map(function (e, i) { return searchRowHtml(e, h.length + i); }).join('');
+    if (favList.length) {
+      html += '<div class="search-more">已收藏 ' + favList.length + ' 项，可在顶部「收藏」页查看</div>';
+    }
     box.innerHTML = html;
     box.hidden = false;
-    return entries;
+    return h;
   }
 
   function calcSearchRender() {
@@ -894,6 +893,47 @@
     });
   }
 
+  // ---------- 收藏页 ----------
+  function favRender() {
+    var body = $('#fav-body');
+    if (!body) return;
+    if (!favList.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty">还没有收藏。在搜索框的结果右边点 ☆ 就能收藏。</td></tr>';
+      return;
+    }
+    body.innerHTML = favList.map(function (e, i) {
+      var it = e.it;
+      var tag = e.kind === 'mat' ? '<span class="sr-tag mat">材料</span>' : '<span class="sr-tag out">产出</span>';
+      var btnTxt = e.kind === 'mat' ? '用于计算器' : '查看磨损阈值';
+      return '<tr>' +
+        '<td><span class="zh">' + esc(itemFullName(it)) + '</span><span class="en">' + esc(it.en) + '</span></td>' +
+        '<td>' + tag + '</td>' +
+        '<td>' + esc(e.collection) + '</td>' +
+        '<td>' + esc(e.rarity) + '</td>' +
+        '<td class="num">' + it.min + ' – ' + it.max + '</td>' +
+        '<td><button type="button" class="fav-use" data-i="' + i + '">' + btnTxt + '</button> ' +
+        '<button type="button" class="fav-del ghost" data-i="' + i + '">取消收藏</button></td>' +
+        '</tr>';
+    }).join('');
+  }
+  function initFav() {
+    $('#fav-body').addEventListener('click', function (ev) {
+      var use = ev.target.closest('.fav-use');
+      if (use) {
+        var e = favList[parseInt(use.getAttribute('data-i'), 10)];
+        if (!e) return;
+        if (e.kind === 'mat') { switchTab('calc'); pickCalcSearch(e); }
+        else { jumpThreshold(e.collection, e.rarity); }
+        return;
+      }
+      var del = ev.target.closest('.fav-del');
+      if (del) {
+        var e2 = favList[parseInt(del.getAttribute('data-i'), 10)];
+        if (e2) { toggleFav(e2); favRender(); }
+      }
+    });
+  }
+
   function initCalcEvents() {
     calcPoolSel.addEventListener('change', refreshCalcTiers);
     calcTierSel.addEventListener('change', refreshCalcItems);
@@ -952,6 +992,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     initTabs();
     initSearch();
+    initFav();
     initCalc();
     initCalcEvents();
     initThreshold();
