@@ -32,6 +32,18 @@
     return 'BS';
   }
 
+  // 一件饰品（磨损区间 min–max）能开出哪些磨损档
+  function possibleTiersOf(a, b) {
+    var out = [], prev = 0;
+    for (var i = 0; i < WEAR_BOUNDS.length; i++) {
+      var name = WEAR_BOUNDS[i][0];
+      var hi = Math.min(WEAR_BOUNDS[i][1], 1);
+      if (b > prev && a < hi) out.push(name);
+      prev = hi;
+    }
+    return out;
+  }
+
   function canAlchemy(pool, rarity) {
     if (!pool || !pool.tiers[rarity] || !pool.tiers[rarity].length) return false;
     if (rarity === '隐秘级') return !!(pool.rare && pool.rare.length);
@@ -449,7 +461,30 @@
     if (isNaN(avgPct)) avgPct = 0;
     avgPct = Math.max(0, Math.min(100, avgPct));
     var avg = avgPct / 100;
+    var need = tier === '隐秘级' ? 5 : 10;
+    var mats = (pool && pool.tiers && pool.tiers[tier]) || [];
     var outs = nextOutcomes(pool, tier, false);
+
+    // 材料表
+    var matHtml = mats.map(function (m) {
+      var f = m.min + avg * (m.max - m.min);
+      var mt = wearTier(f);
+      var badges = possibleTiersOf(m.min, m.max).map(function (t) {
+        return '<span class="tier ' + t + '">' + WEAR_ZH[t] + '</span>';
+      }).join(' ');
+      return '<tr>' +
+        '<td><span class="zh">' + esc(m.zh) + '</span><span class="en">' + esc(m.en) + '</span></td>' +
+        '<td class="num">' + m.min + ' – ' + m.max + '</td>' +
+        '<td>' + badges + '</td>' +
+        '<td class="num">' + f.toFixed(6) + '</td>' +
+        '<td><span class="tier ' + mt + '">' + WEAR_ZH[mt] + '</span></td>' +
+        '</tr>';
+    }).join('');
+    $('#th-mat-body').innerHTML = matHtml || '<tr><td colspan="5" class="empty">该品级没有材料</td></tr>';
+    $('#th-mat-title').textContent = '材料 · ' + tier + '（需要 ' + need + ' 件，全部来自本收藏品）';
+
+    // 产出表
+    var probTxt = outs.length ? (100 / outs.length).toFixed(2) + '%' : '—';
     var html = outs.map(function (o) {
       var cells = '';
       TIER_LIST.forEach(function (t) {
@@ -461,12 +496,15 @@
       var tr = wearTier(f);
       return '<tr>' +
         '<td><span class="zh">' + esc(o.zh) + '</span><span class="en">' + esc(o.en) + '</span></td>' +
+        '<td class="num">' + probTxt + '</td>' +
         '<td class="num">' + o.min + ' – ' + o.max + '</td>' + cells +
         '<td class="num">' + f.toFixed(6) + '</td>' +
         '<td><span class="tier ' + tr + '">' + WEAR_ZH[tr] + '</span></td>' +
         '</tr>';
     }).join('');
-    $('#th-body').innerHTML = html || '<tr><td colspan="9" class="empty">该收藏品此档位没有可用产出</td></tr>';
+    $('#th-body').innerHTML = html || '<tr><td colspan="10" class="empty">该收藏品此档位没有可用产出</td></tr>';
+    $('#th-out-title').textContent = '产出 · ' + (tier === '隐秘级' ? '匕首 / 手套' : NEXT[tier]) +
+      '（共 ' + outs.length + ' 种，每种概率相同）';
   }
 
   // ================= 标签页 3：磨损查询 =================

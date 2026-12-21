@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CS2 炼金工具</title>
-<link rel="stylesheet" href="style.css?v=1797811933">
+<link rel="stylesheet" href="style.css?v=1797812314">
 </head>
 <body>
 <header>
@@ -100,10 +100,10 @@
         <div id="th-search-results" class="search-results" hidden></div>
       </div>
       <div class="form-row">
-        <label>收藏品
+        <label>收藏品 / 武器箱
           <select id="th-pool"></select>
         </label>
-        <label>材料档位
+        <label>品级（材料 → 产出）
           <select id="th-tier"></select>
         </label>
         <label>试算平均磨损程度（%）
@@ -120,15 +120,27 @@
         </label>
       </div>
       <p class="hint">
-        表中每个格子是「把材料的平均磨损程度控制在这个区间时，该产出会处于这个磨损档」。
-        0% = 所有材料都取各自最崭新端，100% = 都取最旧端（每件材料按自身磨损区间换算成百分比后取平均）。
-        高亮的是目标档位：要让某个产出卡进目标档，把所有材料的平均磨损程度控制在对应区间内即可。
+        「平均磨损程度」= 每件材料在自己的磨损区间里换算成百分比（0% = 最崭新端，100% = 最旧端），再把所有材料取平均。
+        下面两张表分别列出<b>材料</b>和<b>产出</b>：产出表里每格是「平均磨损程度落在这个区间时，该产出处于这个磨损档」，高亮列是目标档位。
       </p>
+      <h3 class="sub-title" id="th-mat-title">材料</h3>
+      <div class="table-wrap">
+        <table id="th-mat-table">
+          <thead>
+            <tr>
+              <th>材料</th><th class="num">磨损范围</th><th>可出磨损档</th>
+              <th class="num">试算磨损值</th><th>试算档位</th>
+            </tr>
+          </thead>
+          <tbody id="th-mat-body"></tbody>
+        </table>
+      </div>
+      <h3 class="sub-title" id="th-out-title">产出</h3>
       <div class="table-wrap">
         <table id="th-table">
           <thead>
             <tr>
-              <th>产出</th><th class="num">磨损范围</th>
+              <th>产出</th><th class="num">概率</th><th class="num">磨损范围</th>
               <th class="num">崭新出厂</th><th class="num">略有磨损</th><th class="num">久经沙场</th><th class="num">破损不堪</th><th class="num">战痕累累</th>
               <th class="num">试算磨损</th><th>试算档位</th>
             </tr>
@@ -188,7 +200,7 @@
   磨损档阈值：崭新出厂 ≤ 0.07 · 略有磨损 ≤ 0.15 · 久经沙场 ≤ 0.38 · 破损不堪 ≤ 0.45 · 战痕累累 ≤ 1.00
 </footer>
 
-<script src="data.js?v=1797811933"></script>
-<script src="app.js?v=1797811933"></script>
+<script src="data.js?v=1797812314"></script>
+<script src="app.js?v=1797812314"></script>
 </body>
 </html>
