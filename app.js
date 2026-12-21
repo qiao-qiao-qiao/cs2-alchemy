@@ -7,6 +7,14 @@
   var WEAR_BOUNDS = [['FN', 0.07], ['MW', 0.15], ['FT', 0.38], ['WW', 0.45], ['BS', 1.000001]];
   var WEAR_ZH = { FN: '崭新出厂', MW: '略有磨损', FT: '久经沙场', WW: '破损不堪', BS: '战痕累累' };
   var RARITY_ZH = { 'Covert': '隐秘级', 'Classified': '保密级', 'Restricted': '受限级', 'Mil-Spec Grade': '军规级', 'Industrial Grade': '工业级', 'Consumer Grade': '消费级', 'Extraordinary': '金色', 'Contraband': '违禁品' };
+  var RARITY_COLOR = {
+    '消费级': '#d8e3ee', '工业级': '#7cc4ff', '军规级': '#4b8cff', '受限级': '#a868ff',
+    '保密级': '#ff6bd6', '隐秘级': '#ff5a5a', '金色': '#ffd700', '违禁品': '#e4ae39'
+  };
+  function raritySpan(name) {
+    var c = RARITY_COLOR[name] || '#e6ebf2';
+    return '<span class="rarity" style="color:' + c + ';font-weight:600">' + esc(name) + '</span>';
+  }
   var TIER_LIST = ['FN', 'MW', 'FT', 'WW', 'BS'];
 
   var POOLS = window.CS2_POOLS || [];
@@ -385,7 +393,7 @@
       var inp = '<input class="price-input" type="number" step="0.01" min="0" data-id="' + esc(o.item.id) +
         '" data-tier="' + o.tier + '" value="' + (r.price == null ? '' : r.price) + '" placeholder="—">';
       return '<tr>' +
-        '<td><span class="zh">' + esc(o.item.zh) + '</span><span class="en">' + esc(o.item.en) + '</span></td>' +
+        '<td><span class="zh">' + esc(itemFullName(o.item)) + '</span></td>' +
         '<td>' + esc(o.collection) + '</td>' +
         '<td class="num">' + pct(o.prob, 2) + '</td>' +
         '<td class="num">' + o.float.toFixed(6) + '</td>' +
@@ -538,7 +546,7 @@
         nCell = fm.toFixed(4) + ' <span class="tier ' + nmt + '">' + WEAR_ZH[nmt] + '</span>';
       }
       return '<tr>' +
-        '<td><span class="zh">' + esc(m.zh) + '</span><span class="en">' + esc(m.en) + '</span></td>' +
+        '<td><span class="zh">' + esc(itemFullName(m)) + '</span></td>' +
         '<td class="num">' + m.min + ' – ' + m.max + '</td>' +
         '<td class="num">' + fCell + '</td>' +
         '<td>' + tCell + '</td>' +
@@ -546,7 +554,7 @@
         '</tr>';
     }).join('');
     $('#th-mat-body').innerHTML = matHtml || '<tr><td colspan="5" class="empty">该品级没有材料</td></tr>';
-    $('#th-mat-title').textContent = '材料 · ' + tier + '（需要 ' + need + ' 件，全部来自本收藏品）';
+    $('#th-mat-title').innerHTML = '材料 · ' + raritySpan(tier) + '（需要 ' + need + ' 件，全部来自本收藏品）';
 
     // 产出表
     var probTxt = outs.length ? (100 / outs.length).toFixed(2) + '%' : '—';
@@ -559,7 +567,7 @@
         tCell = '<span class="tier ' + tr + '">' + WEAR_ZH[tr] + '</span>';
       }
       return '<tr>' +
-        '<td><span class="zh">' + esc(o.zh) + '</span><span class="en">' + esc(o.en) + '</span></td>' +
+        '<td><span class="zh">' + esc(itemFullName(o)) + '</span></td>' +
         '<td class="num">' + probTxt + '</td>' +
         '<td class="num">' + o.min + ' – ' + o.max + '</td>' +
         '<td class="num">' + fCell + '</td>' +
@@ -567,7 +575,8 @@
         '</tr>';
     }).join('');
     $('#th-body').innerHTML = html || '<tr><td colspan="5" class="empty">该收藏品此档位没有可用产出</td></tr>';
-    $('#th-out-title').textContent = '产出 · ' + (tier === '隐秘级' ? '匕首 / 手套' : NEXT[tier]) +
+    var outTierName = tier === '隐秘级' ? '金色' : NEXT[tier];
+    $('#th-out-title').innerHTML = '产出 · ' + raritySpan(outTierName) +
       '（共 ' + outs.length + ' 种，每种概率相同）';
   }
 
@@ -674,7 +683,7 @@
       return '<tr>' +
         '<td>' + esc(r.zh) + '</td>' +
         '<td>' + esc(weaponZhOf(r)) + '</td>' +
-        '<td>' + esc(RARITY_ZH[r.rarity] || r.rarity) + '</td>' +
+        '<td>' + raritySpan(RARITY_ZH[r.rarity] || r.rarity) + '</td>' +
         '<td class="num">' + r.min + '</td>' +
         '<td class="num">' + r.max + '</td>' +
         '<td>' + badges + '</td>' +
@@ -740,20 +749,21 @@
 
   function searchRowHtml(e, i) {
     var it = e.it;
-    var tag, meta;
+    var tag, metaHtml;
+    var rar = raritySpan(e.rarity);
     if (e.kind === 'mat') {
       tag = '<span class="sr-tag mat">材料</span>';
-      meta = '材料 · ' + e.collection + ' · ' + e.rarity + ' · 磨损 ' + it.min + '–' + it.max;
+      metaHtml = '材料 · ' + esc(e.collection) + ' · ' + rar + ' · 磨损 ' + it.min + '–' + it.max;
     } else if (e.rarity === '隐秘级') {
       tag = '<span class="sr-tag out">产出</span>';
-      meta = '产出 · ' + e.collection + ' · 隐秘级→匕首/手套 · 磨损 ' + it.min + '–' + it.max;
+      metaHtml = '产出 · ' + esc(e.collection) + ' · ' + rar + '→匕首/手套 · 磨损 ' + it.min + '–' + it.max;
     } else {
       tag = '<span class="sr-tag out">产出</span>';
-      meta = '产出 · ' + e.collection + ' · 由' + e.rarity + '炼出 · 磨损 ' + it.min + '–' + it.max;
+      metaHtml = '产出 · ' + esc(e.collection) + ' · 由' + rar + '炼出 · 磨损 ' + it.min + '–' + it.max;
     }
     var fav = findFavIdx(e) >= 0;
-    return '<div class="search-item" data-i="' + i + '"><span><span class="sr-name">' + tag + esc(itemFullName(it)) + '</span>' +
-      '<span class="sr-en">' + esc(it.en) + '</span></span><span class="sr-meta">' + esc(meta) + '</span>' +
+    return '<div class="search-item" data-i="' + i + '"><span><span class="sr-name">' + tag + esc(itemFullName(it)) + '</span></span>' +
+      '<span class="sr-meta">' + metaHtml + '</span>' +
       '<button type="button" class="fav-btn' + (fav ? ' on' : '') + '" data-i="' + i + '" title="' + (fav ? '取消收藏' : '收藏') + '">' +
       (fav ? '★' : '☆') + '</button></div>';
   }
@@ -906,10 +916,10 @@
       var tag = e.kind === 'mat' ? '<span class="sr-tag mat">材料</span>' : '<span class="sr-tag out">产出</span>';
       var btnTxt = e.kind === 'mat' ? '用于计算器' : '查看磨损阈值';
       return '<tr>' +
-        '<td><span class="zh">' + esc(itemFullName(it)) + '</span><span class="en">' + esc(it.en) + '</span></td>' +
+        '<td><span class="zh">' + esc(itemFullName(it)) + '</span></td>' +
         '<td>' + tag + '</td>' +
         '<td>' + esc(e.collection) + '</td>' +
-        '<td>' + esc(e.rarity) + '</td>' +
+        '<td>' + raritySpan(e.rarity) + '</td>' +
         '<td class="num">' + it.min + ' – ' + it.max + '</td>' +
         '<td><button type="button" class="fav-use" data-i="' + i + '">' + btnTxt + '</button> ' +
         '<button type="button" class="fav-del ghost" data-i="' + i + '">取消收藏</button></td>' +
