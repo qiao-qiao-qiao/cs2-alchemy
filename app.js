@@ -70,7 +70,7 @@
       var a = d > 0 ? (m.float - m.min) / d : 0;
       m._adj = a;
       if (m.float < m.min - 1e-9 || m.float > m.max + 1e-9) {
-        errors.push('浮度越界：' + m.zh + ' 的 ' + m.float + ' 不在 [' + m.min + ', ' + m.max + ']');
+        errors.push('磨损值超出范围：' + m.zh + ' 的 ' + m.float + ' 不在 [' + m.min + ', ' + m.max + ']');
       }
       avg += a;
     });
@@ -253,7 +253,7 @@
     var d = it.max - it.min;
     var need = calcTierSel.value === '隐秘级' ? 5 : 10;
     h.innerHTML = '<b>' + esc(itemFullName(it)) + '</b> · 收藏品：' + esc(calcPoolSel.value) + ' · 档位：' + esc(calcTierSel.value) +
-      ' · 浮度区间 <b>' + it.min + ' – ' + it.max + '</b>（跨度 ' + d.toFixed(2) + '，0% = 最崭新端，100% = 最旧端）' +
+      ' · 磨损区间 <b>' + it.min + ' – ' + it.max + '</b>（跨度 ' + d.toFixed(2) + '，0% = 最崭新端，100% = 最旧端）' +
       ' · 该档需要 <b>' + need + '</b> 件材料';
   }
   function addMaterial() {
@@ -265,7 +265,7 @@
     var msg = $('#calc-msg');
     if (isNaN(f) || f < it.min - 1e-9 || f > it.max + 1e-9) {
       msg.className = 'hint msg-error';
-      msg.textContent = '浮度必须在 [' + it.min + ', ' + it.max + '] 之间';
+      msg.textContent = '磨损值必须在 [' + it.min + ', ' + it.max + '] 之间';
       return;
     }
     var curRarity = materials.length ? materials[0].rarity : null;
@@ -295,7 +295,7 @@
     $('#calc-need').textContent = need;
     var box = $('#calc-materials');
     if (!materials.length) {
-      box.innerHTML = '<div class="hint">还没有材料。选择收藏品 → 档位 → 物品，填浮度后点「添加」。</div>';
+      box.innerHTML = '<div class="hint">还没有材料。选择收藏品 → 档位 → 物品，填磨损值后点「添加」。</div>';
       return;
     }
     box.innerHTML = materials.map(function (m, i) {
@@ -303,8 +303,8 @@
       return '<div class="mat-row' + (bad ? ' bad' : '') + '" data-i="' + i + '">' +
         '<span class="idx">' + (i + 1) + '</span>' +
         '<span class="name"><span class="zh">' + esc(m.zh) + '</span>' +
-        '<span class="meta"> · ' + esc(m.collection) + ' · 浮度 ' + m.min + '–' + m.max + '</span></span>' +
-        '<input type="number" class="m-float" step="0.000001" min="0" max="1" value="' + m.float + '" title="浮度">' +
+        '<span class="meta"> · ' + esc(m.collection) + ' · 磨损 ' + m.min + '–' + m.max + '</span></span>' +
+        '<input type="number" class="m-float" step="0.000001" min="0" max="1" value="' + m.float + '" title="磨损值">' +
         '<input type="number" class="m-cost" step="0.01" min="0" value="' + m.price + '" title="成本 ¥">' +
         '<button class="del" title="删除">×</button>' +
         '</div>';
@@ -346,7 +346,7 @@
     var allPriced = pricedCount === res.outcomes.length;
     var stats = [];
     stats.push(['材料数', res.n + ' / ' + res.need, '']);
-    stats.push(['材料平均磨损', (res.avgNorm * 100).toFixed(2) + '%', '', '每件材料在自己浮度区间中的相对位置取平均：0% = 全部取最崭新端，100% = 全部取最旧端']);
+    stats.push(['材料平均磨损', (res.avgNorm * 100).toFixed(2) + '%', '', '每件材料在自己磨损区间中的相对位置取平均：0% = 全部取最崭新端，100% = 全部取最旧端']);
     stats.push(['总成本', '¥' + fmt(cost), '']);
     if (allPriced) {
       var profit = ev - cost;
@@ -593,13 +593,13 @@
     var tag, meta;
     if (e.kind === 'mat') {
       tag = '<span class="sr-tag mat">材料</span>';
-      meta = '材料 · ' + e.collection + ' · ' + e.rarity + ' · 浮度 ' + it.min + '–' + it.max;
+      meta = '材料 · ' + e.collection + ' · ' + e.rarity + ' · 磨损 ' + it.min + '–' + it.max;
     } else if (e.rarity === '隐秘级') {
       tag = '<span class="sr-tag out">产出</span>';
-      meta = '产出 · ' + e.collection + ' · 隐秘级→匕首/手套 · 浮度 ' + it.min + '–' + it.max;
+      meta = '产出 · ' + e.collection + ' · 隐秘级→匕首/手套 · 磨损 ' + it.min + '–' + it.max;
     } else {
       tag = '<span class="sr-tag out">产出</span>';
-      meta = '产出 · ' + e.collection + ' · 由' + e.rarity + '炼出 · 浮度 ' + it.min + '–' + it.max;
+      meta = '产出 · ' + e.collection + ' · 由' + e.rarity + '炼出 · 磨损 ' + it.min + '–' + it.max;
     }
     return '<div class="search-item" data-i="' + i + '"><span><span class="sr-name">' + tag + esc(itemFullName(it)) + '</span>' +
       '<span class="sr-en">' + esc(it.en) + '</span></span><span class="sr-meta">' + esc(meta) + '</span></div>';
