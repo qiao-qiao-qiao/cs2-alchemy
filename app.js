@@ -488,9 +488,17 @@
       targetTier = wearTier(tf);
       var up = tierUpper(targetTier);
       var margin = Math.max(0, up - tf);
+      var boundNote = '';
+      for (var bi = 0; bi < WEAR_BOUNDS.length; bi++) {
+        var bound = Math.min(WEAR_BOUNDS[bi][1], 1);
+        if (Math.abs(tf - bound) < 1e-9 && bi + 1 < TIER_LIST.length) {
+          boundNote = '（' + fmtWear(bound) + ' 正好是边界值：达到 ' + fmtWear(bound) + ' 就算「' + WEAR_ZH[TIER_LIST[bi + 1]] +
+            '」，要「' + WEAR_ZH[TIER_LIST[bi]] + '」需要小于 ' + fmtWear(bound) + '）';
+        }
+      }
       thMsg.className = 'hint msg-ok';
       thMsg.innerHTML = '目标「<b>' + esc(itemFullName(target)) + '</b>」目标磨损 <b>' + tf.toFixed(4) + '</b> → 材料平均磨损 <b>' + avg.toFixed(4) +
-        '</b>（0 = 全部取最崭新端，1 = 全部取最旧端）· 该产出处于「' + WEAR_ZH[targetTier] + '」，距 ' + fmtWear(up) + ' 边界还剩 ' + margin.toFixed(4);
+        '</b>（0 = 全部取最崭新端，1 = 全部取最旧端）· 该产出处于「' + WEAR_ZH[targetTier] + '」，距 ' + fmtWear(up) + ' 边界还剩 ' + margin.toFixed(4) + boundNote;
     } else if (target) {
       thMsg.className = 'hint msg-error';
       thMsg.textContent = '目标磨损值必须在 ' + target.min + ' – ' + target.max + ' 之间（「' + itemFullName(target) + '」允许的范围）';
@@ -501,9 +509,6 @@
 
     // 材料表
     var matHtml = mats.map(function (m) {
-      var badges = possibleTiersOf(m.min, m.max).map(function (t) {
-        return '<span class="tier ' + t + '">' + WEAR_ZH[t] + '</span>';
-      }).join(' ');
       var fCell = '—', tCell = '—';
       if (avg != null) {
         var f = m.min + avg * (m.max - m.min);
@@ -514,12 +519,11 @@
       return '<tr>' +
         '<td><span class="zh">' + esc(m.zh) + '</span><span class="en">' + esc(m.en) + '</span></td>' +
         '<td class="num">' + m.min + ' – ' + m.max + '</td>' +
-        '<td>' + badges + '</td>' +
         '<td class="num">' + fCell + '</td>' +
         '<td>' + tCell + '</td>' +
         '</tr>';
     }).join('');
-    $('#th-mat-body').innerHTML = matHtml || '<tr><td colspan="5" class="empty">该品级没有材料</td></tr>';
+    $('#th-mat-body').innerHTML = matHtml || '<tr><td colspan="4" class="empty">该品级没有材料</td></tr>';
     $('#th-mat-title').textContent = '材料 · ' + tier + '（需要 ' + need + ' 件，全部来自本收藏品）';
 
     // 产出表
