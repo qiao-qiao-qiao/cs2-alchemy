@@ -442,7 +442,6 @@
   // ================= 标签页 2：卡磨损阈值 =================
   var thPoolSel = $('#th-pool'), thTierSel = $('#th-tier');
   var thTargetOut = $('#th-target-out'), thTargetFloat = $('#th-target-float'), thMsg = $('#th-msg');
-  var TIER_BOUNDS = { FN: [0, 0.07], MW: [0.07, 0.15], FT: [0.15, 0.38], WW: [0.38, 0.45], BS: [0.45, 1] };
   function fmtWear(x) { return String(Math.round(x * 10000) / 10000); }
   function tierUpper(t) {
     var up = 1;
@@ -481,11 +480,12 @@
     var target = (idx >= 0 && idx < outs.length) ? outs[idx] : null;
     var tf = Number(thTargetFloat.value);
     var valid = target && !isNaN(tf) && tf >= target.min - 1e-9 && tf <= target.max + 1e-9;
-    var avg = null, targetTier = null;
+    var avg = null, targetTier = null, xMax = null;
     if (valid) {
       avg = (tf - target.min) / (target.max - target.min);
       if (target.max === target.min) avg = 0;
       targetTier = wearTier(tf);
+      xMax = Math.min(1, 10 * avg);
       var up = tierUpper(targetTier);
       var margin = Math.max(0, up - tf);
       var boundNote = '';
@@ -496,9 +496,19 @@
             '」，要「' + WEAR_ZH[TIER_LIST[bi]] + '」需要小于 ' + fmtWear(bound) + '）';
         }
       }
+      var nineTxt;
+      if (targetTier === 'BS' && xMax >= 1) {
+        nineTxt = '一打九（其余 9 件都取最崭新端）：第 10 件高磨损材料没有限制，磨损多高都可以';
+      } else if (xMax >= 1) {
+        nineTxt = '一打九（其余 9 件都取最崭新端）：第 10 件高磨损材料的相对磨损上限 ' + xMax.toFixed(4) + ' = 1，即磨损多高都可以';
+      } else {
+        nineTxt = '一打九（其余 9 件都取最崭新端）：第 10 件高磨损材料的相对磨损上限 ' + xMax.toFixed(4) +
+          '（= 材料平均磨损 ' + avg.toFixed(4) + ' × 10），具体每种材料最多能买多高磨损见材料表最后一列';
+      }
       thMsg.className = 'hint msg-ok';
       thMsg.innerHTML = '目标「<b>' + esc(itemFullName(target)) + '</b>」目标磨损 <b>' + tf.toFixed(4) + '</b> → 材料平均磨损 <b>' + avg.toFixed(4) +
-        '</b>（0 = 全部取最崭新端，1 = 全部取最旧端）· 该产出处于「' + WEAR_ZH[targetTier] + '」，距 ' + fmtWear(up) + ' 边界还剩 ' + margin.toFixed(4) + boundNote;
+        '</b>（0 = 全部取最崭新端，1 = 全部取最旧端）· 该产出处于「' + WEAR_ZH[targetTier] + '」，距 ' + fmtWear(up) + ' 边界还剩 ' + margin.toFixed(4) + boundNote +
+        '<br>' + nineTxt + '。若 9 件填充料来自别的收藏品，目标产出的概率 = 10% ÷ ' + outs.length + ' = ' + (10 / outs.length).toFixed(2) + '%';
     } else if (target) {
       thMsg.className = 'hint msg-error';
       thMsg.textContent = '目标磨损值必须在 ' + target.min + ' – ' + target.max + ' 之间（「' + itemFullName(target) + '」允许的范围）';
@@ -509,33 +519,30 @@
 
     // 材料表
     var matHtml = mats.map(function (m) {
-      var fCell = '—', tCell = '—';
+      var fCell = '—', tCell = '—', nCell = '—';
       if (avg != null) {
         var f = m.min + avg * (m.max - m.min);
         var mt = wearTier(f);
         fCell = f.toFixed(4);
         tCell = '<span class="tier ' + mt + '">' + WEAR_ZH[mt] + '</span>';
+        var fm = m.min + xMax * (m.max - m.min);
+        var nmt = wearTier(fm);
+        nCell = fm.toFixed(4) + ' <span class="tier ' + nmt + '">' + WEAR_ZH[nmt] + '</span>';
       }
       return '<tr>' +
         '<td><span class="zh">' + esc(m.zh) + '</span><span class="en">' + esc(m.en) + '</span></td>' +
         '<td class="num">' + m.min + ' – ' + m.max + '</td>' +
         '<td class="num">' + fCell + '</td>' +
         '<td>' + tCell + '</td>' +
+        '<td class="num">' + nCell + '</td>' +
         '</tr>';
     }).join('');
-    $('#th-mat-body').innerHTML = matHtml || '<tr><td colspan="4" class="empty">该品级没有材料</td></tr>';
+    $('#th-mat-body').innerHTML = matHtml || '<tr><td colspan="5" class="empty">该品级没有材料</td></tr>';
     $('#th-mat-title').textContent = '材料 · ' + tier + '（需要 ' + need + ' 件，全部来自本收藏品）';
 
     // 产出表
     var probTxt = outs.length ? (100 / outs.length).toFixed(2) + '%' : '—';
     var html = outs.map(function (o) {
-      var cells = '';
-      TIER_LIST.forEach(function (t) {
-        var b = TIER_BOUNDS[t];
-        var lo = Math.max(o.min, b[0]), hi = Math.min(o.max, b[1]);
-        var txt = hi > lo + 1e-12 ? fmtWear(lo) + '–' + fmtWear(hi) : '—';
-        cells += '<td class="num' + (t === targetTier ? ' hl' : '') + '">' + txt + '</td>';
-      });
       var fCell = '—', tCell = '—';
       if (avg != null) {
         var f = o.min + avg * (o.max - o.min);
@@ -546,12 +553,12 @@
       return '<tr>' +
         '<td><span class="zh">' + esc(o.zh) + '</span><span class="en">' + esc(o.en) + '</span></td>' +
         '<td class="num">' + probTxt + '</td>' +
-        '<td class="num">' + o.min + ' – ' + o.max + '</td>' + cells +
+        '<td class="num">' + o.min + ' – ' + o.max + '</td>' +
         '<td class="num">' + fCell + '</td>' +
         '<td>' + tCell + '</td>' +
         '</tr>';
     }).join('');
-    $('#th-body').innerHTML = html || '<tr><td colspan="10" class="empty">该收藏品此档位没有可用产出</td></tr>';
+    $('#th-body').innerHTML = html || '<tr><td colspan="5" class="empty">该收藏品此档位没有可用产出</td></tr>';
     $('#th-out-title').textContent = '产出 · ' + (tier === '隐秘级' ? '匕首 / 手套' : NEXT[tier]) +
       '（共 ' + outs.length + ' 种，每种概率相同）';
   }
