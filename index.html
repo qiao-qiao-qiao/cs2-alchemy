@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CS2 炼金工具</title>
-<link rel="stylesheet" href="style.css?v=1797819945">
+<link rel="stylesheet" href="style.css?v=1798097655">
 </head>
 <body>
 <header>
@@ -204,24 +204,16 @@
         <label class="grow">搜索
           <input id="wear-search" type="search" placeholder="中文名 / 收藏品 / 武器箱">
         </label>
-        <label>类别（AK-47、AUG…）
-          <select id="wear-weapon"><option value="">全部</option></select>
-        </label>
+        <div class="cat-filter" id="wear-cat-filter">
+          <span class="cat-label">类别</span>
+          <button type="button" class="cat-btn" id="wear-cat-btn">全部<span class="cat-arrow">▾</span></button>
+          <div class="cat-menu" id="wear-cat-menu" hidden></div>
+        </div>
         <label>收藏品 / 武器箱
           <select id="wear-col"><option value="">全部</option></select>
         </label>
         <label>品级
           <select id="wear-rarity"><option value="">全部</option></select>
-        </label>
-        <label>可出磨损档
-          <select id="wear-tiers">
-            <option value="">全部</option>
-            <option value="FN">能出崭新出厂</option>
-            <option value="MW">能出略有磨损</option>
-            <option value="FT">能出久经沙场</option>
-            <option value="WW">能出破损不堪</option>
-            <option value="BS">能出战痕累累</option>
-          </select>
         </label>
       </div>
       <div class="hint" id="wear-count"></div>
@@ -265,8 +257,8 @@
   磨损档阈值：崭新出厂 ≤ 0.07 · 略有磨损 ≤ 0.15 · 久经沙场 ≤ 0.38 · 破损不堪 ≤ 0.45 · 战痕累累 ≤ 1.00
 </footer>
 
-<script src="data.js?v=1797819945"></script>
-<script src="prices.js?v=1797819945"></script>
-<script src="app.js?v=1797819945"></script>
+<script src="data.js?v=1798097655"></script>
+<script src="prices.js?v=1798097655"></script>
+<script src="app.js?v=1798097655"></script>
 </body>
 </html>

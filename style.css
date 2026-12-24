@@ -127,6 +127,38 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tbody tr:hover { background: #1a2331; }
 td.empty { text-align: center; color: var(--muted); padding: 24px; }
 td.col-cell { white-space: normal; min-width: 180px; max-width: 320px; font-size: 12px; color: var(--muted); }
+/* 类别二级筛选 */
+.cat-filter { position: relative; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.cat-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-width: 170px; max-width: 280px; background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 13px; cursor: pointer;
+}
+.cat-btn:hover { border-color: var(--accent); }
+.cat-arrow { color: var(--muted); font-size: 11px; }
+.cat-menu {
+  position: absolute; top: 100%; left: 0; z-index: 30; margin-top: 4px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45); min-width: 170px; padding: 4px 0;
+}
+.cat-item {
+  position: relative; display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 12px; cursor: pointer; color: var(--text); font-size: 13px; white-space: nowrap;
+}
+.cat-item:hover, .cat-item.open { background: #223049; }
+.cat-item.sel { color: var(--accent); }
+.cat-item .cat-arrow { margin-left: 14px; }
+.cat-sub {
+  display: none; position: absolute; left: calc(100% - 1px); top: -5px; z-index: 31;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45); padding: 4px 0; min-width: 150px;
+}
+.cat-item:hover > .cat-sub { display: block; }
+.cat-sub.cols2 { grid-template-columns: 1fr 1fr; }
+.cat-item:hover > .cat-sub.cols2 { display: grid; }
+.cat-sub-item { padding: 6px 12px; cursor: pointer; color: var(--text); font-size: 13px; white-space: nowrap; }
+.cat-sub-item:hover { background: #223049; }
+.cat-sub-item.sel { color: var(--accent); }
 td.good { color: var(--green); }
 td.bad { color: var(--red); }
 td.opt-recipe { white-space: normal; min-width: 340px; max-width: 520px; }

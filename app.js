@@ -863,10 +863,16 @@
   }
 
   // ================= 标签页 3：磨损查询 =================
-  var wearSearch = $('#wear-search'), wearTiers = $('#wear-tiers');
-  var wearWeapon = $('#wear-weapon'), wearCol = $('#wear-col'), wearRarity = $('#wear-rarity');
+  var wearSearch = $('#wear-search');
+  var wearCol = $('#wear-col'), wearRarity = $('#wear-rarity');
+  var wearCatBtn = $('#wear-cat-btn'), wearCatMenu = $('#wear-cat-menu');
   var DATES = window.CS2_DATES || {};
   var WEAPON_ZH = {};
+  // 主战武器：AK / AWP / M4A1-S / M4A4 / 格洛克 / USP / 沙鹰
+  var MAIN_WEAPONS = ['AK-47', 'AWP', 'M4A1消音版', 'M4A4', '格洛克18型', 'USP消音版', '沙漠之鹰'];
+  // 类别二级筛选状态：group = all / main / knife / glove / other; weapon = 选中的具体武器
+  var wearCatSel = { group: 'all', weapon: '' };
+  var wearCatWeapons = { knife: [], glove: [], main: [] };
   var RARITY_ORDER = ['金色', '隐秘级', '保密级', '受限级', '军规级', '工业级', '消费级', '违禁品'];
   var RARITY_RANK = {};
   RARITY_ORDER.forEach(function (x, i) { RARITY_RANK[x] = i; });
@@ -887,23 +893,28 @@
     return best;
   }
   function initWear() {
-    // 类别（AK-47、AUG…）：普通枪械按最新饰品问世时间从近到远；刀具、手套两组排在一起放在最后
+    // 类别分组：刀 / 手套（有二级子类目）、主战武器、非主战
     var weapons = {};
-    var weaponKind = {};
     WEAR.forEach(function (r) {
       var wz = weaponZhOf(r);
       WEAPON_ZH[r.weapon] = wz;
-      weaponKind[wz] = r.cat === 'Knives' ? 1 : r.cat === 'Gloves' ? 2 : 0;
       var d = rowDate(r);
       if (!weapons[wz] || d > weapons[wz]) weapons[wz] = d;
     });
-    Object.keys(weapons).sort(function (a, b) {
-      if (weaponKind[a] !== weaponKind[b]) return weaponKind[a] - weaponKind[b];
+    var byDate = function (a, b) {
       if (weapons[a] !== weapons[b]) return weapons[a] < weapons[b] ? 1 : -1;
       return a.localeCompare(b, 'zh');
-    }).forEach(function (w) {
-      var o = document.createElement('option'); o.value = w; o.textContent = w; wearWeapon.appendChild(o);
+    };
+    var knives = [], gloves = [], mains = [];
+    WEAR.forEach(function (r) {
+      var wz = weaponZhOf(r);
+      var bucket = r.cat === 'Knives' ? knives : r.cat === 'Gloves' ? gloves : (MAIN_WEAPONS.indexOf(wz) >= 0 ? mains : null);
+      if (bucket && bucket.indexOf(wz) < 0) bucket.push(wz);
     });
+    knives.sort(byDate); gloves.sort(byDate);
+    mains.sort(function (a, b) { return MAIN_WEAPONS.indexOf(a) - MAIN_WEAPONS.indexOf(b); });
+    wearCatWeapons = { knife: knives, glove: gloves, main: mains };
+    updateWearCatBtn();
     // 收藏品 / 武器箱：按问世时间从近到远
     var cols = {};
     WEAR.forEach(function (r) {
@@ -930,15 +941,55 @@
     });
     wearRender();
   }
+  function wearCatLabel() {
+    var s = wearCatSel;
+    if (s.group === 'all') return '全部';
+    if (s.group === 'main') return s.weapon ? '主战 · ' + s.weapon : '主战武器';
+    if (s.group === 'other') return '非主战';
+    if (s.group === 'knife') return s.weapon ? '刀 · ' + s.weapon : '刀（全部）';
+    if (s.group === 'glove') return s.weapon ? '手套 · ' + s.weapon : '手套（全部）';
+    return '全部';
+  }
+  function updateWearCatBtn() {
+    wearCatBtn.innerHTML = esc(wearCatLabel()) + '<span class="cat-arrow">▾</span>';
+  }
+  function wearCatRenderMenu() {
+    var s = wearCatSel;
+    var html = '';
+    html += '<div class="cat-item' + (s.group === 'all' ? ' sel' : '') + '" data-group="all">全部</div>';
+    function subMenu(group, title, allLabel, list, cols2) {
+      var itemCls = s.group === group ? ' sel' : '';
+      var h = '<div class="cat-item' + itemCls + '" data-group="' + group + '">' + esc(title) + '<span class="cat-arrow">▸</span>';
+      h += '<div class="cat-sub' + (cols2 ? ' cols2' : '') + '">';
+      h += '<div class="cat-sub-item' + (s.group === group && !s.weapon ? ' sel' : '') + '" data-group="' + group + '" data-weapon="">' + esc(allLabel) + '</div>';
+      list.forEach(function (w) {
+        h += '<div class="cat-sub-item' + (s.group === group && s.weapon === w ? ' sel' : '') + '" data-group="' + group + '" data-weapon="' + esc(w) + '">' + esc(w) + '</div>';
+      });
+      h += '</div></div>';
+      return h;
+    }
+    html += subMenu('main', '主战武器', '全部主战武器', wearCatWeapons.main, true);
+    html += subMenu('knife', '刀', '全部刀具', wearCatWeapons.knife, true);
+    html += subMenu('glove', '手套', '全部手套', wearCatWeapons.glove, true);
+    html += '<div class="cat-item' + (s.group === 'other' ? ' sel' : '') + '" data-group="other">非主战（其他所有武器）</div>';
+    wearCatMenu.innerHTML = html;
+  }
+  function weaponMatch(r) {
+    var s = wearCatSel;
+    if (s.group === 'all') return true;
+    var wz = weaponZhOf(r);
+    if (s.group === 'main') return MAIN_WEAPONS.indexOf(wz) >= 0 && (!s.weapon || wz === s.weapon);
+    if (s.group === 'other') return r.cat !== 'Knives' && r.cat !== 'Gloves' && MAIN_WEAPONS.indexOf(wz) < 0;
+    if (s.group === 'knife') return r.cat === 'Knives' && (!s.weapon || wz === s.weapon);
+    if (s.group === 'glove') return r.cat === 'Gloves' && (!s.weapon || wz === s.weapon);
+    return true;
+  }
   function wearRender() {
     var toks = queryTokens(wearSearch.value);
-    var tier = wearTiers.value;
-    var weapon = wearWeapon.value;
     var col = wearCol.value;
     var rarity = wearRarity.value;
     var list = WEAR.filter(function (r) {
-      if (tier && r.tiers.split('/').indexOf(tier) < 0) return false;
-      if (weapon && weaponZhOf(r) !== weapon) return false;
+      if (!weaponMatch(r)) return false;
       if (col && r.col.split('; ').indexOf(col) < 0) return false;
       if (rarity && (RARITY_ZH[r.rarity] || r.rarity) !== rarity) return false;
       if (toks.length) {
@@ -1283,10 +1334,26 @@
 
   function initWearEvents() {
     wearSearch.addEventListener('input', wearRender);
-    wearWeapon.addEventListener('change', wearRender);
     wearCol.addEventListener('change', wearRender);
     wearRarity.addEventListener('change', wearRender);
-    wearTiers.addEventListener('change', wearRender);
+    wearCatBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var show = wearCatMenu.hidden;
+      wearCatMenu.hidden = !show;
+      if (show) wearCatRenderMenu();
+    });
+    wearCatMenu.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var t = ev.target.closest('.cat-sub-item') || ev.target.closest('.cat-item');
+      if (!t) return;
+      wearCatSel = { group: t.getAttribute('data-group') || 'all', weapon: t.getAttribute('data-weapon') || '' };
+      wearCatMenu.hidden = true;
+      updateWearCatBtn();
+      wearRender();
+    });
+    document.addEventListener('click', function (ev) {
+      if (!ev.target.closest('#wear-cat-filter')) wearCatMenu.hidden = true;
+    });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
