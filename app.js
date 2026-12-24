@@ -870,9 +870,9 @@
   var WEAPON_ZH = {};
   // 主战武器：AK / AWP / M4A1-S / M4A4 / 格洛克 / USP / 沙鹰
   var MAIN_WEAPONS = ['AK-47', 'AWP', 'M4A1消音版', 'M4A4', '格洛克18型', 'USP消音版', '沙漠之鹰'];
-  // 类别二级筛选状态：group = all / main / knife / glove / other; weapon = 选中的具体武器
+  // 类别二级筛选状态：group = all / knife / glove / main / other; weapon = 选中的具体武器
   var wearCatSel = { group: 'all', weapon: '' };
-  var wearCatWeapons = { knife: [], glove: [], main: [] };
+  var wearCatWeapons = { knife: [], glove: [], main: [], other: [] };
   var RARITY_ORDER = ['金色', '隐秘级', '保密级', '受限级', '军规级', '工业级', '消费级', '违禁品'];
   var RARITY_RANK = {};
   RARITY_ORDER.forEach(function (x, i) { RARITY_RANK[x] = i; });
@@ -905,15 +905,15 @@
       if (weapons[a] !== weapons[b]) return weapons[a] < weapons[b] ? 1 : -1;
       return a.localeCompare(b, 'zh');
     };
-    var knives = [], gloves = [], mains = [];
+    var knives = [], gloves = [], mains = [], others = [];
     WEAR.forEach(function (r) {
       var wz = weaponZhOf(r);
-      var bucket = r.cat === 'Knives' ? knives : r.cat === 'Gloves' ? gloves : (MAIN_WEAPONS.indexOf(wz) >= 0 ? mains : null);
-      if (bucket && bucket.indexOf(wz) < 0) bucket.push(wz);
+      var bucket = r.cat === 'Knives' ? knives : r.cat === 'Gloves' ? gloves : (MAIN_WEAPONS.indexOf(wz) >= 0 ? mains : others);
+      if (bucket.indexOf(wz) < 0) bucket.push(wz);
     });
-    knives.sort(byDate); gloves.sort(byDate);
+    knives.sort(byDate); gloves.sort(byDate); others.sort(byDate);
     mains.sort(function (a, b) { return MAIN_WEAPONS.indexOf(a) - MAIN_WEAPONS.indexOf(b); });
-    wearCatWeapons = { knife: knives, glove: gloves, main: mains };
+    wearCatWeapons = { knife: knives, glove: gloves, main: mains, other: others };
     updateWearCatBtn();
     // 收藏品 / 武器箱：按问世时间从近到远
     var cols = {};
@@ -944,8 +944,8 @@
   function wearCatLabel() {
     var s = wearCatSel;
     if (s.group === 'all') return '全部';
-    if (s.group === 'main') return s.weapon ? '主战 · ' + s.weapon : '主战武器';
-    if (s.group === 'other') return '非主战';
+    if (s.group === 'main') return s.weapon ? '主战 · ' + s.weapon : '主战';
+    if (s.group === 'other') return s.weapon ? '非主战 · ' + s.weapon : '非主战';
     if (s.group === 'knife') return s.weapon ? '刀 · ' + s.weapon : '刀（全部）';
     if (s.group === 'glove') return s.weapon ? '手套 · ' + s.weapon : '手套（全部）';
     return '全部';
@@ -957,10 +957,10 @@
     var s = wearCatSel;
     var html = '';
     html += '<div class="cat-item' + (s.group === 'all' ? ' sel' : '') + '" data-group="all">全部</div>';
-    function subMenu(group, title, allLabel, list, cols2) {
+    function subMenu(group, title, allLabel, list, gridCls) {
       var itemCls = s.group === group ? ' sel' : '';
       var h = '<div class="cat-item' + itemCls + '" data-group="' + group + '">' + esc(title) + '<span class="cat-arrow">▸</span>';
-      h += '<div class="cat-sub' + (cols2 ? ' cols2' : '') + '">';
+      h += '<div class="cat-sub' + (gridCls ? ' ' + gridCls : '') + '">';
       h += '<div class="cat-sub-item' + (s.group === group && !s.weapon ? ' sel' : '') + '" data-group="' + group + '" data-weapon="">' + esc(allLabel) + '</div>';
       list.forEach(function (w) {
         h += '<div class="cat-sub-item' + (s.group === group && s.weapon === w ? ' sel' : '') + '" data-group="' + group + '" data-weapon="' + esc(w) + '">' + esc(w) + '</div>';
@@ -968,10 +968,11 @@
       h += '</div></div>';
       return h;
     }
-    html += subMenu('main', '主战武器', '全部主战武器', wearCatWeapons.main, true);
-    html += subMenu('knife', '刀', '全部刀具', wearCatWeapons.knife, true);
-    html += subMenu('glove', '手套', '全部手套', wearCatWeapons.glove, true);
-    html += '<div class="cat-item' + (s.group === 'other' ? ' sel' : '') + '" data-group="other">非主战（其他所有武器）</div>';
+    // 顺序：刀、手套 → 主战 → 非主战
+    html += subMenu('knife', '刀', '全部刀具', wearCatWeapons.knife, 'cols2');
+    html += subMenu('glove', '手套', '全部手套', wearCatWeapons.glove, 'cols2');
+    html += subMenu('main', '主战', '全部主战', wearCatWeapons.main, 'cols2');
+    html += subMenu('other', '非主战', '全部非主战', wearCatWeapons.other, 'cols3');
     wearCatMenu.innerHTML = html;
   }
   function weaponMatch(r) {
@@ -979,7 +980,7 @@
     if (s.group === 'all') return true;
     var wz = weaponZhOf(r);
     if (s.group === 'main') return MAIN_WEAPONS.indexOf(wz) >= 0 && (!s.weapon || wz === s.weapon);
-    if (s.group === 'other') return r.cat !== 'Knives' && r.cat !== 'Gloves' && MAIN_WEAPONS.indexOf(wz) < 0;
+    if (s.group === 'other') return r.cat !== 'Knives' && r.cat !== 'Gloves' && MAIN_WEAPONS.indexOf(wz) < 0 && (!s.weapon || wz === s.weapon);
     if (s.group === 'knife') return r.cat === 'Knives' && (!s.weapon || wz === s.weapon);
     if (s.group === 'glove') return r.cat === 'Gloves' && (!s.weapon || wz === s.weapon);
     return true;

@@ -155,7 +155,8 @@ td.col-cell { white-space: normal; min-width: 180px; max-width: 320px; font-size
 }
 .cat-item:hover > .cat-sub { display: block; }
 .cat-sub.cols2 { grid-template-columns: 1fr 1fr; }
-.cat-item:hover > .cat-sub.cols2 { display: grid; }
+.cat-sub.cols3 { grid-template-columns: repeat(3, 1fr); }
+.cat-item:hover > .cat-sub.cols2, .cat-item:hover > .cat-sub.cols3 { display: grid; }
 .cat-sub-item { padding: 6px 12px; cursor: pointer; color: var(--text); font-size: 13px; white-space: nowrap; }
 .cat-sub-item:hover { background: #223049; }
 .cat-sub-item.sel { color: var(--accent); }
